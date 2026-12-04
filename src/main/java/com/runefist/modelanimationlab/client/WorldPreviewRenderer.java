@@ -3,6 +3,9 @@ package com.runefist.modelanimationlab.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.runefist.modelanimationlab.ModelAnimationLab;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -26,11 +29,28 @@ public final class WorldPreviewRenderer {
     public static void spawn(BedrockAssets.ModelAsset nextModel, TextureHandle nextTexture,
                              AnimationPlayer animationPlayer) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.level == null) return;
-        Vec3 look = minecraft.player.getLookAngle();
-        position = minecraft.player.position().add(look.scale(2.8)).add(0, 0.1, 0);
+        if (minecraft.player == null || minecraft.level == null || nextModel == null) return;
+
+        float playerYaw = minecraft.player.getYRot();
+        double radians = Math.toRadians(playerYaw);
+        Vec3 forward = new Vec3(-Math.sin(radians), 0.0, Math.cos(radians));
+        Vec3 destination = minecraft.player.position().add(forward.scale(4.0));
+
+        // Use horizontal facing only, then find the block surface below the preview.
+        Vec3 rayStart = new Vec3(destination.x, minecraft.player.getY() + 24.0, destination.z);
+        Vec3 rayEnd = new Vec3(destination.x, minecraft.player.getY() - 48.0, destination.z);
+        BlockHitResult floor = minecraft.level.clip(new ClipContext(
+                rayStart, rayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, minecraft.player
+        ));
+        double floorY = floor.getType() == HitResult.Type.BLOCK
+                ? floor.getLocation().y
+                : minecraft.player.getY();
+
+        position = new Vec3(destination.x, floorY, destination.z);
         dimension = minecraft.level.dimension();
-        yaw = minecraft.player.getYRot();
+
+        // The source model faces local -Z. Rotate it to face the player's heading.
+        yaw = playerYaw + 180.0f;
         model = nextModel;
         texture = nextTexture;
         player = animationPlayer;
