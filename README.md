@@ -1,14 +1,87 @@
 # Model Animation Lab
 
-A standalone Minecraft Forge 1.20.1 tool for previewing Blockbench Bedrock models, textures and animations in-game.
+A standalone, client-side Minecraft Forge 1.20.1 mod for previewing Blockbench Bedrock geometry, PNG textures and animation clips.
 
-The first release focuses on a simple workflow:
+**Target:** Minecraft 1.20.1 · Forge 47.4.28 · Java 17
 
-1. Drop a pack folder into `.minecraft/config/model_animation_lab/packs/<PackName>/`.
-2. Put Bedrock geometry JSON in `model/`, PNG textures in `texture/` and Bedrock animation JSON in `animations/`.
-3. Open the Model Lab screen, select a model/texture/clip and preview it.
-4. Reload files without restarting Minecraft.
+## Current first build
 
-Target: Minecraft 1.20.1 · Forge 47.4.28 · Java 17.
+- Automatic pack discovery from folders.
+- Multiple geometry JSON files, PNG textures and animation JSON files per pack.
+- Bedrock bone hierarchy, cube geometry, pivots, base rotations, inflate and UV layouts (box UV and per-face UV).
+- Bedrock animation clips with rotation, position and scale channels.
+- Linear, step and Catmull-Rom key interpolation.
+- Playback, pause, stop, loop, speed, timeline scrubbing and frame stepping.
+- Orbit/zoom camera and focus mode.
+- Local world preview renderer with no real entity, AI, hitbox, or world persistence.
+- Per-file warnings for malformed or unsupported data.
+- Reload without restarting the game.
 
-This is a client-side development tool. It does not add gameplay mobs or execute imported Java code.
+## Install
+
+1. Install Minecraft 1.20.1 with Forge 47.4.28 or a compatible 47.x build.
+2. Put the built `model-animation-lab-1.20.1-0.1.0.jar` into the instance's `mods` folder.
+3. Start the client.
+4. Press **O** to open Model Animation Lab. You can change the key in Controls.
+
+## Add a model pack
+
+The mod creates this folder on first launch:
+
+```text
+.minecraft/
+└── config/
+    └── model_animation_lab/
+        └── packs/
+            └── MyCreature/
+                ├── model/
+                │   └── creature.geo.json
+                ├── texture/
+                │   └── creature.png
+                └── animations/
+                    ├── movement.animation.json
+                    └── idle.animation.json
+```
+
+The folder name becomes the pack name. No manifest or Java registration is needed. Filenames do not have to match. All supported clips from every JSON file in `animations/` are combined into one list.
+
+## Controls
+
+- **O:** open the lab.
+- **Left mouse drag in viewport:** orbit the model.
+- **Mouse wheel in viewport:** zoom.
+- **Reset camera:** restore default angle and zoom.
+- **Search animations:** filter by clip name or source filename.
+- **Play/Pause, Stop, Loop and Speed:** control the selected clip.
+- **Timeline click/drag:** seek through the selected clip.
+- **Space:** play/pause.
+- **Left/Right:** step by one 20 FPS preview frame.
+- **Home:** reset animation pose/time.
+- **Spawn view:** render the selected model locally in the world in front of the player.
+- **Remove view:** remove the local preview.
+
+## Supported input
+
+This first version targets Blockbench Bedrock format:
+
+- Geometry: `*.geo.json` with `minecraft:geometry`.
+- Animations: `*.animation.json` with `animations`.
+- Textures: PNG.
+
+Numeric rotation, position and scale channels are supported. Unsupported Molang expressions, poly meshes, unknown bones and invalid files are reported as warnings instead of silently treated as valid data. Java model classes are not executable imports.
+
+## Build
+
+The repository's GitHub Actions workflow builds on a GitHub-hosted Windows 2022 runner with Java 17 and Gradle 8.8.
+
+Locally, with Gradle 8.8 installed:
+
+```powershell
+gradle --no-daemon build
+```
+
+The output JAR is in `build/libs/`.
+
+## Important
+
+World Preview is a client-side render-only visual. It does not create or save a Minecraft entity. This mod does not load or execute arbitrary Java, scripts or JAR files from imported packs.
