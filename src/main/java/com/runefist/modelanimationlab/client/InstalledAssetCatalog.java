@@ -4,6 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.forgespi.locating.IModFile;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.io.IOException;
@@ -13,15 +15,18 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Enumeration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.stream.Stream;
 
 /**
- * Enumerates previewable assets already exposed by Minecraft's resource manager.
- * This includes mod namespaces and active resource packs without requiring pack authors
- * to copy or register anything manually.
+ * Indexes previewable resources from the actual loaded mod files first, then
+ * overlays the active Minecraft ResourceManager view so resource packs are included.
  */
 public final class InstalledAssetCatalog {
     private static final Path CACHE_ROOT = FMLPaths.CONFIGDIR.get()
@@ -32,93 +37,158 @@ public final class InstalledAssetCatalog {
     }
 
     public static List<NamespaceEntry> scan() {
-        ResourceManager manager = Minecraft.getInstance().getResourceManager();
-        Map<ResourceLocation, Resource> resources = manager.listResources("", InstalledAssetCatalog::isPreviewAsset);
         Map<String, NamespaceBuilder> grouped = new TreeMap<>();
 
-        for (ResourceLocation location : resources.keySet()) {
-            NamespaceBuilder builder = grouped.computeIfAbsent(location.getNamespace(), NamespaceBuilder::new);
-            String path = location.getPath();
-            if (path.endsWith(".geo.json")) {
-                builder.models.add(location);
-            } else if (path.endsWith(".animation.json")) {
-                builder.animations.add(location);
-            } else if (path.startsWith("textures/") && path.endsWith(".png")) {
-                builder.textures.add(location);
+        ModList.get().forEachModFile(modFile -> {
+            try {
+                scanModFile(modFile, grouped);
+            } catch (Exception ignored) {
+                // One unusual mod container must not hide every other installed mod.
             }
+        });
+
+        ResourceManager manager = Minecraft.getInstance().getResourceManager();
+        for (String namespace : manager.getNamespaces()) {
+            grouped.computeIfAbsent(namespace, NamespaceBuilder::new);
+        }
+
+        // The manager includes enabled resource packs and the final resource selected
+        // for a location. Overlay those entries on the direct JAR index.
+        try {
+            Map<ResourceLocation, Resource> resources = manager.listResources("", InstalledAssetCatalog::isPreviewAsset);
+            for (ResourceLocation location : resources.keySet()) {
+                NamespaceBuilder builder = grouped.computeIfAbsent(location.getNamespace(), NamespaceBuilder::new);
+                builder.resources.put(location, AssetResource.fromManager(location));
+            }
+        } catch (RuntimeException ignored) {
+            // Direct mod-file indexing remains available if a pack implementation rejects an empty prefix.
+        }
+
+        // Some ResourceManager implementations expect a non-empty prefix for image paths.
+        try {
+            Map<ResourceLocation, Resource> textures = manager.listResources("textures",
+                    location -> location.getPath().toLowerCase().endsWith(".png"));
+            for (ResourceLocation location : textures.keySet()) {
+                NamespaceBuilder builder = grouped.computeIfAbsent(location.getNamespace(), NamespaceBuilder::new);
+                builder.resources.put(location, AssetResource.fromManager(location));
+            }
+        } catch (RuntimeException ignored) {
+            // The JAR scan already supplied installed mod textures.
         }
 
         List<NamespaceEntry> result = new ArrayList<>();
         for (NamespaceBuilder builder : grouped.values()) {
-            builder.models.sort(Comparator.comparing(ResourceLocation::getPath));
-            builder.animations.sort(Comparator.comparing(ResourceLocation::getPath));
-            builder.textures.sort(Comparator.comparing(ResourceLocation::getPath));
-            result.add(new NamespaceEntry(builder.namespace, builder.models, builder.animations, builder.textures));
+            List<AssetResource> models = new ArrayList<>();
+            List<AssetResource> animations = new ArrayList<>();
+            List<AssetResource> textures = new ArrayList<>();
+
+            for (AssetResource asset : builder.resources.values()) {
+                String name = asset.location.getPath().toLowerCase();
+                if (name.endsWith(".geo.json")) models.add(asset);
+                else if (name.endsWith(".animation.json")) animations.add(asset);
+                else if (name.endsWith(".png")) textures.add(asset);
+            }
+
+            Comparator<AssetResource> order = Comparator.comparing(asset -> asset.location.getPath());
+            models.sort(order);
+            animations.sort(order);
+            textures.sort(order);
+            result.add(new NamespaceEntry(builder.namespace, models, animations, textures));
         }
         return result;
+    }
+
+    private static void scanModFile(IModFile modFile, Map<String, NamespaceBuilder> grouped) throws IOException {
+        Path container = modFile.getFilePath();
+        if (container == null) return;
+
+        if (Files.isDirectory(container)) {
+            Path assets = container.resolve("assets");
+            if (!Files.isDirectory(assets)) return;
+            try (Stream<Path> files = Files.walk(assets)) {
+                files.filter(Files::isRegularFile).forEach(file -> {
+                    String relative = assets.relativize(file).toString().replace('\\', '/');
+                    addContainerEntry(container, file, null, relative, grouped);
+                });
+            }
+            return;
+        }
+
+        if (!Files.isRegularFile(container)) return;
+        try (ZipFile zip = new ZipFile(container.toFile())) {
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (entry.isDirectory()) continue;
+                addContainerEntry(container, null, entry.getName(), entry.getName(), grouped);
+            }
+        }
+    }
+
+    private static void addContainerEntry(Path container, Path directFile, String zipEntry,
+                                          String candidate, Map<String, NamespaceBuilder> grouped) {
+        if (!candidate.startsWith("assets/")) return;
+        String relative = candidate.substring("assets/".length());
+        int separator = relative.indexOf('/');
+        if (separator <= 0 || separator == relative.length() - 1) return;
+
+        String namespace = relative.substring(0, separator);
+        String resourcePath = relative.substring(separator + 1);
+        ResourceLocation location = ResourceLocation.tryBuild(namespace, resourcePath);
+        if (location == null || !isPreviewAsset(location)) return;
+
+        NamespaceBuilder builder = grouped.computeIfAbsent(namespace, NamespaceBuilder::new);
+        builder.resources.putIfAbsent(location, AssetResource.fromContainer(location, container, directFile, zipEntry));
     }
 
     private static boolean isPreviewAsset(ResourceLocation location) {
         String path = location.getPath().toLowerCase();
         return path.endsWith(".geo.json")
                 || path.endsWith(".animation.json")
-                || (path.startsWith("textures/") && path.endsWith(".png"));
+                || path.endsWith(".png");
     }
 
-    public static PackCatalog.LoadedPack materialize(NamespaceEntry entry) throws IOException {
+    public static LoadedNamespace materialize(NamespaceEntry entry) throws IOException {
         ResourceManager manager = Minecraft.getInstance().getResourceManager();
         Path root = CACHE_ROOT.resolve(entry.namespace.replaceAll("[^A-Za-z0-9_.-]", "_"));
         Path modelFolder = root.resolve("model");
         Path animationFolder = root.resolve("animations");
+        Path textureFolder = root.resolve("texture");
+
         clearDirectory(modelFolder);
         clearDirectory(animationFolder);
+        clearDirectory(textureFolder);
         Files.createDirectories(modelFolder);
         Files.createDirectories(animationFolder);
+        Files.createDirectories(textureFolder);
 
-        List<Path> modelFiles = new ArrayList<>();
-        List<Path> animationFiles = new ArrayList<>();
-        List<String> warnings = new ArrayList<>();
+        List<Path> modelFiles = copyAssets(manager, entry.models, modelFolder);
+        List<Path> animationFiles = copyAssets(manager, entry.animations, animationFolder);
+        List<Path> textureFiles = copyAssets(manager, entry.textures, textureFolder);
 
-        for (ResourceLocation location : entry.models) {
+        PackCatalog.LoadedPack pack = PackCatalog.loadExternal(
+                entry.namespace, root, modelFiles, textureFiles, animationFiles
+        );
+        return new LoadedNamespace(pack, textureFiles);
+    }
+
+    private static List<Path> copyAssets(ResourceManager manager, List<AssetResource> assets,
+                                         Path destination) throws IOException {
+        List<Path> result = new ArrayList<>();
+        for (AssetResource asset : assets) {
+            Path target = destination.resolve(flatName(asset.location));
             try {
-                Path target = modelFolder.resolve(flatName(location));
-                copyResource(manager, location, target);
-                modelFiles.add(target);
+                asset.copyTo(manager, target);
+                result.add(target);
             } catch (IOException exception) {
-                warnings.add(location + ": " + safeMessage(exception));
+                // Keep scanning the rest of the namespace when one corrupt entry fails.
             }
         }
-        for (ResourceLocation location : entry.animations) {
-            try {
-                Path target = animationFolder.resolve(flatName(location));
-                copyResource(manager, location, target);
-                animationFiles.add(target);
-            } catch (IOException exception) {
-                warnings.add(location + ": " + safeMessage(exception));
-            }
-        }
-
-        PackCatalog.LoadedPack pack = PackCatalog.loadExternal(entry.namespace, root, modelFiles, animationFiles);
-        pack.warnings.addAll(warnings);
-        if (entry.models.isEmpty()) {
-            pack.warnings.add("This namespace has no Bedrock .geo.json model; textures can still be inspected");
-        }
-        if (entry.animations.isEmpty()) {
-            pack.warnings.add("This namespace has no Bedrock .animation.json files");
-        }
-        return pack;
+        return result;
     }
 
     private static String flatName(ResourceLocation location) {
         return location.getPath().replace('/', '_');
-    }
-
-    private static void copyResource(ResourceManager manager, ResourceLocation location, Path target) throws IOException {
-        Resource resource = manager.getResource(location)
-                .orElseThrow(() -> new IOException("Resource disappeared during scan"));
-        try (InputStream input = resource.open()) {
-            Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
-        }
     }
 
     private static void clearDirectory(Path directory) throws IOException {
@@ -130,33 +200,88 @@ public final class InstalledAssetCatalog {
         }
     }
 
-    private static String safeMessage(Exception exception) {
-        String message = exception.getMessage();
-        return message == null || message.isBlank() ? exception.getClass().getSimpleName() : message;
-    }
-
     private static final class NamespaceBuilder {
         private final String namespace;
-        private final List<ResourceLocation> models = new ArrayList<>();
-        private final List<ResourceLocation> animations = new ArrayList<>();
-        private final List<ResourceLocation> textures = new ArrayList<>();
+        private final Map<ResourceLocation, AssetResource> resources = new LinkedHashMap<>();
 
         private NamespaceBuilder(String namespace) {
             this.namespace = namespace;
         }
     }
 
+    private static final class AssetResource {
+        private final ResourceLocation location;
+        private final Path container;
+        private final Path directFile;
+        private final String zipEntry;
+        private final boolean fromManager;
+
+        private AssetResource(ResourceLocation location, Path container, Path directFile,
+                              String zipEntry, boolean fromManager) {
+            this.location = location;
+            this.container = container;
+            this.directFile = directFile;
+            this.zipEntry = zipEntry;
+            this.fromManager = fromManager;
+        }
+
+        private static AssetResource fromManager(ResourceLocation location) {
+            return new AssetResource(location, null, null, null, true);
+        }
+
+        private static AssetResource fromContainer(ResourceLocation location, Path container,
+                                                   Path directFile, String zipEntry) {
+            return new AssetResource(location, container, directFile, zipEntry, false);
+        }
+
+        private void copyTo(ResourceManager manager, Path target) throws IOException {
+            Files.createDirectories(target.getParent());
+            if (fromManager) {
+                Resource resource = manager.getResource(location)
+                        .orElseThrow(() -> new IOException("Resource disappeared during scan: " + location));
+                try (InputStream input = resource.open()) {
+                    Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+                return;
+            }
+            if (directFile != null) {
+                Files.copy(directFile, target, StandardCopyOption.REPLACE_EXISTING);
+                return;
+            }
+            if (container == null || zipEntry == null) {
+                throw new IOException("No source container for " + location);
+            }
+            try (ZipFile zip = new ZipFile(container.toFile())) {
+                ZipEntry entry = zip.getEntry(zipEntry);
+                if (entry == null) throw new IOException("Missing JAR entry " + zipEntry);
+                try (InputStream input = zip.getInputStream(entry)) {
+                    Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
     public static final class NamespaceEntry {
         public final String namespace;
-        public final List<ResourceLocation> models;
-        public final List<ResourceLocation> animations;
-        public final List<ResourceLocation> textures;
+        public final List<AssetResource> models;
+        public final List<AssetResource> animations;
+        public final List<AssetResource> textures;
 
-        private NamespaceEntry(String namespace, List<ResourceLocation> models,
-                               List<ResourceLocation> animations, List<ResourceLocation> textures) {
+        private NamespaceEntry(String namespace, List<AssetResource> models,
+                               List<AssetResource> animations, List<AssetResource> textures) {
             this.namespace = namespace;
             this.models = List.copyOf(models);
             this.animations = List.copyOf(animations);
+            this.textures = List.copyOf(textures);
+        }
+    }
+
+    public static final class LoadedNamespace {
+        public final PackCatalog.LoadedPack pack;
+        public final List<Path> textures;
+
+        private LoadedNamespace(PackCatalog.LoadedPack pack, List<Path> textures) {
+            this.pack = pack;
             this.textures = List.copyOf(textures);
         }
     }
