@@ -45,6 +45,18 @@ The mod creates this folder on first launch:
 
 The folder name becomes the pack name. No manifest or Java registration is needed. Filenames do not have to match. All supported clips from every JSON file in `animations/` are combined into one list.
 
+## Tyrannosaurus AP example pack
+
+A converted AP Tyrannosaurus pack is included at `examples/Tyrannosaurus_AP/`:
+- 34 bones and 79 cuboids converted from the pinned Java model.
+- All 24 original animation definitions, converted to Bedrock animation JSON.
+- 4,096 keyframes across 478 animation channels.
+- Normal, enraged and sleeping 512×512 body textures.
+
+The source is pinned to UP3's AP snapshot commit `34c67daacb9e93ccbd1aaceec12a53b13e608fda`. The donor provides Java model/animation classes rather than Bedrock `.geo.json` assets, so the example is a documented format conversion. Eye overlay textures are not included because the current preview draws one texture layer at a time.
+
+Copy the `Tyrannosaurus_AP` directory into `config/model_animation_lab/packs/`. The GitHub test release also contains `Tyrannosaurus_AP.zip`.
+
 ## Test pack
 
 A small example pack with a three-bone test model, PNG atlas and two separate animation JSON files is included in `examples/TestCreature/`. Copy that folder into `config/model_animation_lab/packs/` to verify the loader before adding your own assets.
