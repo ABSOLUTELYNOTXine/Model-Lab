@@ -242,7 +242,7 @@ public final class ModelLabScreen extends Screen {
                 status = namespace.namespace + ": " + loaded.models.size() + " model(s), "
                         + loaded.clips.size() + " clip(s), " + textureEntries.size() + " texture(s)";
             }
-            selectClip(loaded.clips.isEmpty() ? -1 : 0);
+            selectClip(defaultClipIndex());
         } catch (IOException exception) {
             status = "Could not read " + namespace.namespace + ": " + exception.getMessage();
             loaded = null;
