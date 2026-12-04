@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import java.io.IOException;
@@ -27,7 +28,7 @@ public final class ModelLabScreen extends Screen {
 
     private List<PackCatalog.PackEntry> packs = new ArrayList<>();
     private PackCatalog.LoadedPack loaded;
-    private final List<TextureHandle> textures = new ArrayList<>();
+    private final List<TextureEntry> textureEntries = new ArrayList<>();
     private TextureHandle fallbackTexture;
     private EditBox search;
 
@@ -37,6 +38,12 @@ public final class ModelLabScreen extends Screen {
     private int clipIndex = -1;
     private int animationScroll;
     private int packScroll;
+    private int namespaceScroll;
+    private int modelScroll;
+    private int textureScroll;
+    private boolean installedMode;
+    private List<InstalledAssetCatalog.NamespaceEntry> installedNamespaces = new ArrayList<>();
+    private int installedIndex = -1;
     private String status = "Scanning packs...";
     private boolean focusMode;
     private boolean draggingViewport;
@@ -44,7 +51,6 @@ public final class ModelLabScreen extends Screen {
     private double lastMouseX;
     private double lastMouseY;
     private float cameraYaw = -28.0f;
-    private float cameraPitch = -10.0f;
     private float cameraZoom = 1.0f;
 
     private int leftX;
@@ -92,6 +98,58 @@ public final class ModelLabScreen extends Screen {
         panelBottom = dockTop - 6;
     }
 
+    private void reloadCurrentSource() {
+        if (installedMode) {
+            String preserve = installedIndex >= 0 && installedIndex < installedNamespaces.size()
+                    ? installedNamespaces.get(installedIndex).namespace : null;
+            reloadInstalledNamespaces(preserve);
+        } else {
+            reloadPacks(loaded == null ? null : loaded.entry.name);
+        }
+    }
+
+    private void switchSource(boolean useInstalled) {
+        if (installedMode == useInstalled) return;
+        installedMode = useInstalled;
+        packScroll = 0;
+        namespaceScroll = 0;
+        modelScroll = 0;
+        textureScroll = 0;
+        if (installedMode) reloadInstalledNamespaces(null);
+        else reloadPacks(packs.isEmpty() ? null : packs.get(Mth.clamp(packIndex, 0, packs.size() - 1)).name);
+    }
+
+    private void reloadInstalledNamespaces(String preserveName) {
+        try {
+            installedNamespaces = InstalledAssetCatalog.scan();
+            int selected = -1;
+            if (preserveName != null) {
+                for (int i = 0; i < installedNamespaces.size(); i++) {
+                    if (installedNamespaces.get(i).namespace.equals(preserveName)) {
+                        selected = i;
+                        break;
+                    }
+                }
+            }
+            if (selected < 0 && !installedNamespaces.isEmpty()) {
+                selected = Mth.clamp(installedIndex, 0, installedNamespaces.size() - 1);
+            }
+            if (selected < 0) {
+                if (WorldPreviewRenderer.isActive()) WorldPreviewRenderer.clear();
+                clearLoaded();
+                installedIndex = -1;
+                status = "No previewable resources found in loaded namespaces";
+            } else {
+                selectInstalledNamespace(selected);
+                status = "Scanned " + installedNamespaces.size() + " namespace(s)";
+            }
+        } catch (Exception exception) {
+            status = "Could not scan installed resources: " + exception.getMessage();
+            installedNamespaces = new ArrayList<>();
+            clearLoaded();
+        }
+    }
+
     private void reloadPacks(String preserveName) {
         try {
             packs = PackCatalog.scan();
@@ -120,10 +178,10 @@ public final class ModelLabScreen extends Screen {
     }
 
     private void clearLoaded() {
-        for (TextureHandle texture : textures) {
-            if (texture != null) texture.close();
+        for (TextureEntry texture : textureEntries) {
+            if (texture.handle != null) texture.handle.close();
         }
-        textures.clear();
+        textureEntries.clear();
         if (fallbackTexture != null) {
             fallbackTexture.close();
             fallbackTexture = null;
@@ -145,22 +203,50 @@ public final class ModelLabScreen extends Screen {
         animationScroll = 0;
         search.setValue("");
 
-        for (Path path : loaded.textures) {
-            try {
-                textures.add(TextureHandle.load(path));
-            } catch (Exception exception) {
-                loaded.warnings.add(path.getFileName() + ": " + exception.getMessage());
-            }
-        }
-        if (textures.isEmpty()) {
+        for (Path path : loaded.textures) textureEntries.add(TextureEntry.fromFile(path));
+        modelScroll = 0;
+        textureScroll = 0;
+        if (textureEntries.isEmpty()) {
             fallbackTexture = TextureHandle.checkerboard();
             status = name + ": no usable PNG texture found";
         } else {
-            status = name + ": loaded " + loaded.models.size() + " model(s), "
-                    + loaded.clips.size() + " animation(s)";
+            status = name + ": " + loaded.models.size() + " model(s), "
+                    + loaded.clips.size() + " animation(s), " + textureEntries.size() + " texture(s)";
         }
-
         selectClip(loaded.clips.isEmpty() ? -1 : 0);
+    }
+
+    private void selectInstalledNamespace(int index) {
+        if (index < 0 || index >= installedNamespaces.size()) return;
+        InstalledAssetCatalog.NamespaceEntry namespace = installedNamespaces.get(index);
+        if (WorldPreviewRenderer.isActive()) WorldPreviewRenderer.clear();
+        clearLoaded();
+        installedIndex = index;
+        modelIndex = 0;
+        textureIndex = 0;
+        modelScroll = 0;
+        textureScroll = 0;
+        animationScroll = 0;
+        search.setValue("");
+        try {
+            loaded = InstalledAssetCatalog.materialize(namespace);
+            for (ResourceLocation texture : namespace.textures) {
+                textureEntries.add(TextureEntry.fromResource(texture));
+            }
+            if (!textureEntries.isEmpty()) loaded.warnings.remove("No PNG texture found in texture/");
+            if (textureEntries.isEmpty()) {
+                fallbackTexture = TextureHandle.checkerboard();
+                status = namespace.namespace + ": no PNG textures";
+            } else {
+                status = namespace.namespace + ": " + loaded.models.size() + " model(s), "
+                        + loaded.clips.size() + " clip(s), " + textureEntries.size() + " texture(s)";
+            }
+            selectClip(loaded.clips.isEmpty() ? -1 : 0);
+        } catch (IOException exception) {
+            status = "Could not read " + namespace.namespace + ": " + exception.getMessage();
+            loaded = null;
+            fallbackTexture = TextureHandle.checkerboard();
+        }
     }
 
     private void selectClip(int index) {
@@ -179,10 +265,23 @@ public final class ModelLabScreen extends Screen {
     }
 
     private TextureHandle selectedTexture() {
-        if (!textures.isEmpty()) {
-            textureIndex = Mth.clamp(textureIndex, 0, textures.size() - 1);
-            return textures.get(textureIndex);
+        if (!textureEntries.isEmpty()) {
+            textureIndex = Mth.clamp(textureIndex, 0, textureEntries.size() - 1);
+            TextureEntry entry = textureEntries.get(textureIndex);
+            if (entry.handle == null && !entry.failed) {
+                try {
+                    entry.handle = entry.file != null
+                            ? TextureHandle.load(entry.file)
+                            : TextureHandle.load(entry.resource);
+                } catch (Exception exception) {
+                    entry.failed = true;
+                    if (loaded != null) loaded.warnings.add(entry.label + ": " + exception.getMessage());
+                    status = "Could not load texture " + entry.label;
+                }
+            }
+            if (entry.handle != null) return entry.handle;
         }
+        if (fallbackTexture == null) fallbackTexture = TextureHandle.checkerboard();
         return fallbackTexture;
     }
 
@@ -231,39 +330,53 @@ public final class ModelLabScreen extends Screen {
     private void drawAssetsPanel(GuiGraphics gui) {
         gui.fill(leftX, panelTop, leftX + leftW, panelBottom, PANEL);
         gui.fill(leftX, panelTop, leftX + leftW, panelTop + 1, BORDER);
-        int y = panelTop + 9;
-        drawSection(gui, "PACKS", leftX + 8, y);
-        y += 15;
-        int visiblePacks = Math.max(1, Math.min(5, (panelBottom - y) / 17));
-        for (int i = packScroll; i < Math.min(packs.size(), packScroll + visiblePacks); i++) {
-            drawListRow(gui, leftX + 5, y, leftW - 10, 16, packs.get(i).name, i == packIndex);
-            y += 17;
-        }
 
-        y += 6;
-        drawSection(gui, "MODELS", leftX + 8, y);
-        y += 15;
-        if (loaded == null || loaded.models.isEmpty()) {
-            drawMuted(gui, "No geometry", leftX + 9, y);
-            y += 17;
+        int tabY = panelTop + 4;
+        int tabWidth = (leftW - 14) / 2;
+        drawButton(gui, leftX + 4, tabY, tabWidth, 18, "FOLDERS", !installedMode);
+        drawButton(gui, leftX + 8 + tabWidth, tabY, tabWidth, 18, "INSTALLED", installedMode);
+
+        int topHeaderY = panelTop + 28;
+        int topRowsY = panelTop + 43;
+        drawSection(gui, installedMode ? "RESOURCE NAMESPACES" : "MODEL PACKS", leftX + 8, topHeaderY);
+        if (installedMode) {
+            for (int i = namespaceScroll; i < Math.min(installedNamespaces.size(), namespaceScroll + 4); i++) {
+                InstalledAssetCatalog.NamespaceEntry entry = installedNamespaces.get(i);
+                String label = entry.namespace + "  " + entry.models.size() + "/" + entry.textures.size();
+                drawListRow(gui, leftX + 5, topRowsY + (i - namespaceScroll) * 17,
+                        leftW - 10, 16, label, i == installedIndex);
+            }
         } else {
-            for (int i = 0; i < loaded.models.size() && y < panelBottom - 88; i++) {
-                String name = loaded.models.get(i).source.getFileName().toString();
-                drawListRow(gui, leftX + 5, y, leftW - 10, 16, name, i == modelIndex);
-                y += 17;
+            for (int i = packScroll; i < Math.min(packs.size(), packScroll + 4); i++) {
+                drawListRow(gui, leftX + 5, topRowsY + (i - packScroll) * 17,
+                        leftW - 10, 16, packs.get(i).name, i == packIndex);
             }
         }
 
-        y += 6;
-        drawSection(gui, "TEXTURES", leftX + 8, y);
-        y += 15;
-        if (textures.isEmpty()) {
-            drawMuted(gui, "Fallback checker", leftX + 9, y);
+        int modelHeaderY = panelTop + 118;
+        int modelRowsY = panelTop + 133;
+        drawSection(gui, "MODELS", leftX + 8, modelHeaderY);
+        if (loaded == null || loaded.models.isEmpty()) {
+            drawMuted(gui, installedMode ? "No JSON geometry" : "No geometry", leftX + 9, modelRowsY + 3);
         } else {
-            for (int i = 0; i < textures.size() && y < panelBottom - 12; i++) {
-                String name = textures.get(i).source.getFileName().toString();
-                drawListRow(gui, leftX + 5, y, leftW - 10, 16, name, i == textureIndex);
-                y += 17;
+            for (int i = modelScroll; i < Math.min(loaded.models.size(), modelScroll + 4); i++) {
+                String name = loaded.models.get(i).source.getFileName().toString();
+                drawListRow(gui, leftX + 5, modelRowsY + (i - modelScroll) * 17,
+                        leftW - 10, 16, name, i == modelIndex);
+            }
+        }
+
+        int textureHeaderY = panelTop + 208;
+        int textureRowsY = panelTop + 223;
+        drawSection(gui, "TEXTURES", leftX + 8, textureHeaderY);
+        if (textureEntries.isEmpty()) {
+            drawMuted(gui, "No PNG textures", leftX + 9, textureRowsY + 3);
+        } else {
+            int visible = Math.max(1, Math.min(8, (panelBottom - textureRowsY - 4) / 17));
+            for (int i = textureScroll; i < Math.min(textureEntries.size(), textureScroll + visible); i++) {
+                TextureEntry entry = textureEntries.get(i);
+                drawListRow(gui, leftX + 5, textureRowsY + (i - textureScroll) * 17,
+                        leftW - 10, 16, entry.label, i == textureIndex);
             }
         }
     }
@@ -285,14 +398,31 @@ public final class ModelLabScreen extends Screen {
             RenderSystem.enableDepthTest();
             ModelRenderer.renderInGui(gui, model, texture.location, ModelLabRuntime.PLAYER.samplePose(),
                     viewX + 5, sceneTop + 2, viewW - 10, sceneBottom - sceneTop - 4,
-                    cameraYaw, cameraPitch, cameraZoom);
+                    cameraYaw, 0.0f, cameraZoom);
             RenderSystem.disableDepthTest();
             gui.drawString(font, shortModelName(model.identifier), viewX + 8, panelBottom - 21, TEXT, false);
+        } else if (texture != null) {
+            drawTexturePreview(gui, texture, viewX + 12, sceneTop + 10, viewW - 24, sceneBottom - sceneTop - 20);
+            drawCentered(gui, texture.displayName, viewX + viewW / 2, panelBottom - 21, TEXT);
         } else {
-            drawCentered(gui, "No supported model loaded", viewX + viewW / 2, sceneTop + (sceneBottom - sceneTop) / 2 - 4, MUTED);
-            drawCentered(gui, "Place a .geo.json file in the pack's model folder", viewX + viewW / 2,
+            drawCentered(gui, "No previewable assets", viewX + viewW / 2, sceneTop + (sceneBottom - sceneTop) / 2 - 4, MUTED);
+            drawCentered(gui, "Add a pack or scan installed namespaces", viewX + viewW / 2,
                     sceneTop + (sceneBottom - sceneTop) / 2 + 10, MUTED);
         }
+    }
+
+    private void drawTexturePreview(GuiGraphics gui, TextureHandle texture,
+                                    int x, int y, int availableWidth, int availableHeight) {
+        float fit = Math.min(availableWidth / (float) Math.max(1, texture.width),
+                availableHeight / (float) Math.max(1, texture.height));
+        fit = Math.max(0.01f, fit);
+        int drawWidth = Math.max(1, Math.round(texture.width * fit));
+        int drawHeight = Math.max(1, Math.round(texture.height * fit));
+        int drawX = x + (availableWidth - drawWidth) / 2;
+        int drawY = y + (availableHeight - drawHeight) / 2;
+        gui.fill(drawX - 2, drawY - 2, drawX + drawWidth + 2, drawY + drawHeight + 2, BORDER);
+        gui.blit(texture.location, drawX, drawY, drawWidth, drawHeight,
+                0.0f, 0.0f, texture.width, texture.height, texture.width, texture.height);
     }
 
     private void drawGrid(GuiGraphics gui, int top, int bottom) {
@@ -388,14 +518,23 @@ public final class ModelLabScreen extends Screen {
     }
 
     private void drawListRow(GuiGraphics gui, int x, int y, int w, int h, String label, boolean selected) {
-        if (selected) gui.fill(x, y, x + w, y + h, SELECTED);
+        int edge = selected ? ACCENT : BORDER;
+        gui.fill(x, y, x + w, y + 1, edge);
+        gui.fill(x, y + h - 1, x + w, y + h, edge);
+        gui.fill(x, y, x + 1, y + h, edge);
+        gui.fill(x + w - 1, y, x + w, y + h, edge);
+        if (selected) gui.fill(x + 1, y + 1, x + w - 1, y + h - 1, SELECTED);
         gui.drawString(font, ellipsis(label, w - 10), x + 5, y + 4, selected ? ACCENT : TEXT, false);
     }
 
     private void drawButton(GuiGraphics gui, int x, int y, int w, int h, String label, boolean primary) {
-        gui.fill(x, y, x + w, y + h, primary ? SELECTED : 0xFF303840);
-        gui.fill(x, y, x + w, y + 1, primary ? ACCENT : BORDER);
-        gui.fill(x, y + h - 1, x + w, y + h, 0xFF111519);
+        int outline = primary ? ACCENT : BORDER;
+        gui.fill(x, y, x + w, y + h, 0xFF20262D);
+        gui.fill(x, y, x + w, y + 1, outline);
+        gui.fill(x, y + h - 1, x + w, y + h, outline);
+        gui.fill(x, y, x + 1, y + h, outline);
+        gui.fill(x + w - 1, y, x + w, y + h, outline);
+        if (primary) gui.fill(x + 1, y + 1, x + w - 1, y + h - 1, SELECTED);
         drawCentered(gui, label, x + w / 2, y + (h - 8) / 2, primary ? TEXT : MUTED);
     }
 
@@ -419,7 +558,7 @@ public final class ModelLabScreen extends Screen {
         calculateLayout();
 
         if (mouseX >= width - 118 && mouseY >= 5 && mouseY <= 25) {
-            if (mouseX < width - 62) reloadPacks(loaded == null ? null : loaded.entry.name);
+            if (mouseX < width - 62) reloadCurrentSource();
             else {
                 focusMode = !focusMode;
             }
@@ -429,8 +568,13 @@ public final class ModelLabScreen extends Screen {
         if (mouseX >= viewX + viewW - 88 && mouseX <= viewX + viewW
                 && mouseY >= panelTop + 3 && mouseY <= panelTop + 25) {
             cameraYaw = -28;
-            cameraPitch = -10;
             cameraZoom = 1.0f;
+            return true;
+        }
+
+        if (!focusMode && mouseX >= leftX && mouseX <= leftX + leftW
+                && mouseY >= panelTop + 4 && mouseY <= panelTop + 23) {
+            switchSource(mouseX >= leftX + leftW / 2);
             return true;
         }
 
@@ -470,33 +614,34 @@ public final class ModelLabScreen extends Screen {
     }
 
     private void handleLeftClick(int mouseX, int mouseY) {
-        int y = panelTop + 24;
-        int packRows = Math.max(1, Math.min(5, (panelBottom - y) / 17));
-        for (int i = packScroll; i < Math.min(packs.size(), packScroll + packRows); i++) {
-            if (mouseY >= y && mouseY < y + 16) {
-                selectPack(i);
-                return;
+        int topRowsY = panelTop + 43;
+        if (mouseY >= topRowsY && mouseY < topRowsY + 4 * 17) {
+            int row = (mouseY - topRowsY) / 17;
+            if (installedMode) {
+                int index = namespaceScroll + row;
+                if (index < installedNamespaces.size()) selectInstalledNamespace(index);
+            } else {
+                int index = packScroll + row;
+                if (index < packs.size()) selectPack(index);
             }
-            y += 17;
+            return;
         }
-        y += 6 + 15;
-        if (loaded != null) {
-            for (int i = 0; i < loaded.models.size() && y < panelBottom - 88; i++) {
-                if (mouseY >= y && mouseY < y + 16) {
-                    modelIndex = i;
-                    ModelLabRuntime.PLAYER.resetPose();
-                    return;
-                }
-                y += 17;
+
+        int modelRowsY = panelTop + 133;
+        if (mouseY >= modelRowsY && mouseY < modelRowsY + 4 * 17 && loaded != null) {
+            int index = modelScroll + (mouseY - modelRowsY) / 17;
+            if (index < loaded.models.size()) {
+                modelIndex = index;
+                ModelLabRuntime.PLAYER.resetPose();
+                if (WorldPreviewRenderer.isActive()) WorldPreviewRenderer.clear();
             }
-            y += 6 + 15;
-            for (int i = 0; i < textures.size() && y < panelBottom; i++) {
-                if (mouseY >= y && mouseY < y + 16) {
-                    textureIndex = i;
-                    return;
-                }
-                y += 17;
-            }
+            return;
+        }
+
+        int textureRowsY = panelTop + 223;
+        if (mouseY >= textureRowsY && mouseY < panelBottom && !textureEntries.isEmpty()) {
+            int index = textureScroll + (mouseY - textureRowsY) / 17;
+            if (index < textureEntries.size()) textureIndex = index;
         }
     }
 
@@ -549,9 +694,7 @@ public final class ModelLabScreen extends Screen {
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (draggingViewport) {
             cameraYaw += (float) (mouseX - lastMouseX) * 0.8f;
-            cameraPitch = Mth.clamp(cameraPitch + (float) (mouseY - lastMouseY) * 0.6f, -85.0f, 85.0f);
             lastMouseX = mouseX;
-            lastMouseY = mouseY;
             return true;
         }
         if (draggingTimeline) {
@@ -579,9 +722,27 @@ public final class ModelLabScreen extends Screen {
             animationScroll = Math.max(0, animationScroll - (int) Math.signum(delta));
             return true;
         }
-        if (!focusMode && mouseX >= leftX && mouseX <= leftX + leftW && mouseY < panelTop + 110) {
-            packScroll = Math.max(0, packScroll - (int) Math.signum(delta));
-            return true;
+        if (!focusMode && mouseX >= leftX && mouseX <= leftX + leftW) {
+            if (mouseY >= panelTop + 43 && mouseY < panelTop + 111) {
+                if (installedMode) {
+                    namespaceScroll = Mth.clamp(namespaceScroll - (int) Math.signum(delta),
+                            0, Math.max(0, installedNamespaces.size() - 4));
+                } else {
+                    packScroll = Mth.clamp(packScroll - (int) Math.signum(delta),
+                            0, Math.max(0, packs.size() - 4));
+                }
+                return true;
+            }
+            if (mouseY >= panelTop + 133 && mouseY < panelTop + 201) {
+                int count = loaded == null ? 0 : loaded.models.size();
+                modelScroll = Mth.clamp(modelScroll - (int) Math.signum(delta), 0, Math.max(0, count - 4));
+                return true;
+            }
+            if (mouseY >= panelTop + 223) {
+                textureScroll = Mth.clamp(textureScroll - (int) Math.signum(delta),
+                        0, Math.max(0, textureEntries.size() - 8));
+                return true;
+            }
         }
         return super.mouseScrolled(mouseX, mouseY, delta);
     }
@@ -617,4 +778,26 @@ public final class ModelLabScreen extends Screen {
     public boolean isPauseScreen() {
         return false;
     }
+    private static final class TextureEntry {
+        private final Path file;
+        private final ResourceLocation resource;
+        private final String label;
+        private TextureHandle handle;
+        private boolean failed;
+
+        private TextureEntry(Path file, ResourceLocation resource, String label) {
+            this.file = file;
+            this.resource = resource;
+            this.label = label;
+        }
+
+        private static TextureEntry fromFile(Path file) {
+            return new TextureEntry(file, null, file.getFileName().toString());
+        }
+
+        private static TextureEntry fromResource(ResourceLocation location) {
+            return new TextureEntry(null, location, location.getPath());
+        }
+    }
+
 }
