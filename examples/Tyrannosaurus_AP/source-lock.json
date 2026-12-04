@@ -1,0 +1,43 @@
+{
+  "source_repository": "ABSOLUTELYNOTXine/UNUSUAL-PREHOSTORY",
+  "source_commit": "34c67daacb9e93ccbd1aaceec12a53b13e608fda",
+  "geometry_source": "Average-Prehistory-main/src/main/java/com/platypushasnohat/average_prehistory/client/models/entity/TyrannosaurusModel.java",
+  "geometry_source_sha": "087cd01391920e50ea30ca613f6a4bc2929f113f",
+  "animation_sources": [
+    {
+      "path": "Average-Prehistory-main/src/main/java/com/platypushasnohat/average_prehistory/client/animations/tyrannosaurus/TyrannosaurusAnimations.java",
+      "sha": "d53f4678ca95f83a48c36fb79f349a0517ce3d37"
+    },
+    {
+      "path": "Average-Prehistory-main/src/main/java/com/platypushasnohat/average_prehistory/client/animations/tyrannosaurus/TyrannosaurusAttackAnimations.java",
+      "sha": "9fef16f03334d6afee53fc089c9f53e1febaaa33"
+    },
+    {
+      "path": "Average-Prehistory-main/src/main/java/com/platypushasnohat/average_prehistory/client/animations/tyrannosaurus/TyrannosaurusIdleAnimations.java",
+      "sha": "3a45443ece2da8d412c4d62f20ed9ef495d253b2"
+    }
+  ],
+  "texture_sources": {
+    "tyrannosaurus.png": {
+      "path": "Average-Prehistory-main/src/main/resources/assets/average_prehistory/textures/entity/tyrannosaurus/tyrannosaurus.png",
+      "sha": "05b0a304159e12d2063ca4369189eb18d142076c"
+    },
+    "tyrannosaurus_enraged.png": {
+      "path": "Average-Prehistory-main/src/main/resources/assets/average_prehistory/textures/entity/tyrannosaurus/tyrannosaurus_enraged.png",
+      "sha": "748e99903636bf96c70c0366c9c3b5ac61c1d268"
+    },
+    "eepy_tyrannosaurus.png": {
+      "path": "Average-Prehistory-main/src/main/resources/assets/average_prehistory/textures/entity/tyrannosaurus/eepy_tyrannosaurus.png",
+      "sha": "ba6578f1779522b728459aa6fec924e1425cf614"
+    }
+  },
+  "converted": {
+    "bones": 34,
+    "cuboids": 79,
+    "mirrored_cuboids": 17,
+    "clips": 24,
+    "channels": 478,
+    "keyframes": 4096,
+    "texture_resolution": "512x512"
+  }
+}
