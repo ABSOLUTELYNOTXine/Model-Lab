@@ -1,6 +1,7 @@
 package com.runefist.modelanimationlab.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -18,12 +19,12 @@ public final class ModelRenderer {
     private ModelRenderer() {
     }
 
-    public static void renderInGui(PoseStack guiPose, BedrockAssets.ModelAsset model, ResourceLocation texture,
+    public static void renderInGui(GuiGraphics gui, BedrockAssets.ModelAsset model, ResourceLocation texture,
                                   Map<String, AnimationPlayer.Transform> animation, int x, int y,
                                   int width, int height, float yaw, float pitch) {
         if (model == null || model.bounds.isEmpty()) return;
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.gui.flush();
+        PoseStack guiPose = gui.pose();
+        gui.flush();
 
         float maxHorizontal = (float) Math.max(model.bounds.width(), model.bounds.depth());
         float scale = Math.min(width / Math.max(1.0f, maxHorizontal * 1.45f),
@@ -39,7 +40,7 @@ public final class ModelRenderer {
 
         renderGeometry(guiPose, model, texture, animation, LightTexture.FULL_BRIGHT);
         guiPose.popPose();
-        minecraft.gui.flush();
+        gui.flush();
     }
 
     public static void renderInWorld(PoseStack pose, BedrockAssets.ModelAsset model, ResourceLocation texture,
