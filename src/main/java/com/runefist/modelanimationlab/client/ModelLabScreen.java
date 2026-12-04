@@ -297,8 +297,8 @@ public final class ModelLabScreen extends Screen {
         if (!modelName.isBlank()) {
             for (int i = 0; i < textureEntries.size(); i++) {
                 String label = textureEntries.get(i).label.toLowerCase(Locale.ROOT);
-                if (label.equals(modelName + ".png") || label.endsWith("/" + modelName + ".png")
-                        || label.endsWith("_" + modelName + ".png")) {
+                if ((label.equals(modelName + ".png") || label.endsWith("/" + modelName + ".png")
+                        || label.endsWith("_" + modelName + ".png")) && !isAlternateTexture(label)) {
                     return i;
                 }
             }
