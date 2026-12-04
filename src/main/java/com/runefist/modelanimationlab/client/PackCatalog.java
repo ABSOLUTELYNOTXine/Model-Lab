@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.stream.Stream;
 
 public final class PackCatalog {
@@ -77,6 +79,22 @@ public final class PackCatalog {
                 for (String warning : animationFile.warnings) warnings.add(path.getFileName() + ": " + warning);
             } catch (Exception exception) {
                 warnings.add(path.getFileName() + ": " + safeMessage(exception));
+            }
+        }
+
+        if (models.isEmpty()) warnings.add("No valid Bedrock geometry JSON found in model/");
+        if (entry.textures.isEmpty()) warnings.add("No PNG texture found in texture/");
+        if (clips.isEmpty()) warnings.add("No valid animation clips found in animations/");
+
+        Set<String> knownBones = new HashSet<>();
+        for (LoadedModel model : models) {
+            for (BedrockAssets.Bone bone : model.model.bones) knownBones.add(bone.name);
+        }
+        for (BedrockAssets.AnimationClip clip : clips) {
+            for (String boneName : clip.tracks.keySet()) {
+                if (!knownBones.contains(boneName)) {
+                    warnings.add(clip.id + ": animation references unknown bone '" + boneName + "'");
+                }
             }
         }
 

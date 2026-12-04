@@ -362,10 +362,10 @@ public final class ModelLabScreen extends Screen {
 
     private void drawStatus(GuiGraphics gui) {
         int color = loaded != null && !loaded.warnings.isEmpty() ? 0xFFE0B46A : MUTED;
-        gui.drawString(font, status, 10, height - 6, color, false);
+        gui.drawString(font, ellipsis(status, Math.max(80, width / 2 - 24)), 10, height - 17, color, false);
         if (loaded != null && !loaded.warnings.isEmpty()) {
             String warning = loaded.warnings.size() + " warning(s)";
-            gui.drawString(font, warning, width - font.width(warning) - 10, height - 6, 0xFFE0B46A, false);
+            gui.drawString(font, warning, width - font.width(warning) - 10, height - 17, 0xFFE0B46A, false);
         }
     }
 
@@ -416,16 +416,18 @@ public final class ModelLabScreen extends Screen {
             return true;
         }
 
+        if (mouseX >= viewX + viewW - 88 && mouseX <= viewX + viewW
+                && mouseY >= panelTop + 3 && mouseY <= panelTop + 25) {
+            cameraYaw = -28;
+            cameraPitch = -10;
+            cameraZoom = 1.0f;
+            return true;
+        }
+
         if (mouseX >= viewX && mouseX <= viewX + viewW && mouseY >= panelTop + 28 && mouseY <= panelBottom - 30) {
-            if (mouseY <= panelTop + 28 + 22 && mouseX >= viewX + viewW - 90) {
-                cameraYaw = -28;
-                cameraPitch = -10;
-                cameraZoom = 1.0f;
-            } else {
-                draggingViewport = true;
-                lastMouseX = mouseX;
-                lastMouseY = mouseY;
-            }
+            draggingViewport = true;
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
             return true;
         }
 
@@ -459,7 +461,6 @@ public final class ModelLabScreen extends Screen {
 
     private void handleLeftClick(int mouseX, int mouseY) {
         int y = panelTop + 24;
-        y += 15;
         int packRows = Math.max(1, Math.min(5, (panelBottom - y) / 17));
         for (int i = packScroll; i < Math.min(packs.size(), packScroll + packRows); i++) {
             if (mouseY >= y && mouseY < y + 16) {

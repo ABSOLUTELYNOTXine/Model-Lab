@@ -515,7 +515,7 @@ public final class BedrockAssets {
             for (int index = 0; index < last; index++) {
                 Keyframe a = keyframes.get(index);
                 Keyframe b = keyframes.get(index + 1);
-                if (time < a.time || time > b.time) continue;
+                if (time < a.time || time >= b.time) continue;
                 if (a.interpolation == Interpolation.STEP) return a.post;
                 float span = Math.max(0.00001f, b.time - a.time);
                 float alpha = (time - a.time) / span;
