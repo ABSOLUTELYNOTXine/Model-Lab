@@ -89,8 +89,8 @@ public final class ModelLabScreen extends Screen {
             rightX = width - 8;
             viewW = Math.max(120, rightX - viewX);
         } else {
-            leftW = Math.max(164, Math.min(196, width / 4.7));
-            rightW = Math.max(178, Math.min(214, width / 4.2));
+            leftW = Math.max(164, Math.min(196, (int) (width / 4.7)));
+            rightW = Math.max(178, Math.min(214, (int) (width / 4.2)));
             viewX = leftX + leftW + 6;
             rightX = width - rightW - 8;
             viewW = Math.max(120, rightX - viewX - 6);
