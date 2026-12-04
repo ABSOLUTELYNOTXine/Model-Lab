@@ -159,6 +159,11 @@ public final class ModelRenderer {
                 {(u0 + width) / textureWidth, v0 / textureHeight},
                 {u0 / textureWidth, v0 / textureHeight}
         };
+        if (cube.mirror) {
+            for (float[] coordinate : uv) {
+                coordinate[0] = (2.0f * u0 + width) / textureWidth - coordinate[0];
+            }
+        }
 
         PoseStack.Pose current = pose.last();
         Matrix4f matrix = current.pose();
