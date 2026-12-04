@@ -59,9 +59,9 @@ public final class AnimationPlayer {
     }
 
     public void cycleSpeed() {
-        if (speed < 0.74f) speed = 0.75f;
-        else if (speed < 1.24f) speed = 1.25f;
-        else if (speed < 1.74f) speed = 1.75f;
+        if (speed < 0.75f) speed = 1.0f;
+        else if (speed < 1.25f) speed = 1.5f;
+        else if (speed < 1.75f) speed = 2.0f;
         else speed = 0.5f;
     }
 
