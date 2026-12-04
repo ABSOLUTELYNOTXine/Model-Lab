@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -38,3 +38,13 @@ jobs:
           path: build/libs/model-animation-lab-*.jar
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish test release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: model-lab-build-${{ github.run_number }}
+          name: Model Animation Lab Build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: true
+          files: build/libs/model-animation-lab-*.jar
