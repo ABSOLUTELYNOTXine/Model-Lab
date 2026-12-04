@@ -108,7 +108,7 @@ public final class InstalledAssetCatalog {
             try (Stream<Path> files = Files.walk(assets)) {
                 files.filter(Files::isRegularFile).forEach(file -> {
                     String relative = assets.relativize(file).toString().replace('\\', '/');
-                    addContainerEntry(container, file, null, relative, grouped);
+                    addContainerEntry(container, file, null, "assets/" + relative, grouped);
                 });
             }
             return;
