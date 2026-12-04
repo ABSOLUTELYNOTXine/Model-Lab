@@ -18,7 +18,10 @@ public final class AnimationPlayer {
     }
 
     public void playPause() {
-        if (clip == null) return;
+        if (clip == null || clip.duration <= 0.0f) {
+            playing = false;
+            return;
+        }
         if (!playing && time >= clip.duration && !loop) time = 0.0f;
         playing = !playing;
     }
