@@ -209,6 +209,7 @@ public final class ModelLabScreen extends Screen {
         for (Path path : loaded.textures) textureEntries.add(TextureEntry.fromFile(path));
         modelScroll = 0;
         textureScroll = 0;
+        textureIndex = defaultTextureIndex();
         if (textureEntries.isEmpty()) {
             fallbackTexture = TextureHandle.checkerboard();
             status = name + ": no usable PNG texture found";
@@ -237,6 +238,7 @@ public final class ModelLabScreen extends Screen {
             for (Path texture : result.textures) {
                 textureEntries.add(TextureEntry.fromFile(texture));
             }
+            textureIndex = defaultTextureIndex();
             if (textureEntries.isEmpty()) {
                 fallbackTexture = TextureHandle.checkerboard();
                 status = namespace.namespace + ": no PNG textures";
@@ -276,6 +278,51 @@ public final class ModelLabScreen extends Screen {
         if (loaded == null || loaded.models.isEmpty()) return null;
         modelIndex = Mth.clamp(modelIndex, 0, loaded.models.size() - 1);
         return loaded.models.get(modelIndex).model;
+    }
+
+    private int defaultTextureIndex() {
+        if (textureEntries.isEmpty()) return 0;
+
+        String modelName = "";
+        if (loaded != null && !loaded.models.isEmpty()) {
+            modelName = loaded.models.get(Mth.clamp(modelIndex, 0, loaded.models.size() - 1))
+                    .source.getFileName().toString().toLowerCase(Locale.ROOT);
+            if (modelName.endsWith(".geo.json")) {
+                modelName = modelName.substring(0, modelName.length() - ".geo.json".length());
+            } else if (modelName.endsWith(".json")) {
+                modelName = modelName.substring(0, modelName.length() - ".json".length());
+            }
+        }
+
+        if (!modelName.isBlank()) {
+            for (int i = 0; i < textureEntries.size(); i++) {
+                String label = textureEntries.get(i).label.toLowerCase(Locale.ROOT);
+                if (label.equals(modelName + ".png") || label.endsWith("/" + modelName + ".png")
+                        || label.endsWith("_" + modelName + ".png")) {
+                    return i;
+                }
+            }
+            for (int i = 0; i < textureEntries.size(); i++) {
+                String label = textureEntries.get(i).label.toLowerCase(Locale.ROOT);
+                if (label.contains(modelName) && !isAlternateTexture(label)) return i;
+            }
+        }
+
+        for (int i = 0; i < textureEntries.size(); i++) {
+            String label = textureEntries.get(i).label.toLowerCase(Locale.ROOT);
+            if (label.contains("normal") || label.contains("default")) return i;
+        }
+        for (int i = 0; i < textureEntries.size(); i++) {
+            if (!isAlternateTexture(textureEntries.get(i).label.toLowerCase(Locale.ROOT))) return i;
+        }
+        return 0;
+    }
+
+    private boolean isAlternateTexture(String label) {
+        return label.contains("eepy") || label.contains("sleep")
+                || label.contains("enraged") || label.contains("angry")
+                || label.contains("baby") || label.contains("juvenile")
+                || label.contains("albino") || label.contains("melanistic");
     }
 
     private TextureHandle selectedTexture() {
