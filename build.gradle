@@ -1,0 +1,66 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+group = project.mod_group
+version = "${minecraft_version}-${mod_version}"
+archivesBaseName = 'model-animation-lab'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+    copyIdeResources = true
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'info'
+            mods {
+                modelanimationlab { source sourceSets.main }
+            }
+        }
+        server {
+            workingDirectory project.file('run')
+            args '--nogui'
+            property 'forge.logging.console.level', 'info'
+            mods {
+                modelanimationlab { source sourceSets.main }
+            }
+        }
+    }
+}
+repositories {
+    maven { url = 'https://maven.minecraftforge.net/' }
+}
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+processResources {
+    def replaceProperties = [
+            minecraft_version: minecraft_version,
+            forge_version: forge_version,
+            mod_id: mod_id,
+            mod_name: project.mod_name,
+            mod_version: mod_version,
+            mod_authors: project.mod_authors,
+            mod_description: project.mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) { expand replaceProperties }
+}
+jar {
+    manifest {
+        attributes([
+                'Specification-Title': mod_id,
+                'Specification-Vendor': mod_authors,
+                'Specification-Version': '1',
+                'Implementation-Title': project.mod_name,
+                'Implementation-Version': project.version,
+                'Implementation-Vendor': mod_authors
+        ])
+    }
+}
+jar.finalizedBy('reobfJar')
