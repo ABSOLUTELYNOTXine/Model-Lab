@@ -57,6 +57,12 @@ public final class PackCatalog {
         }
     }
 
+    public static LoadedPack loadExternal(String name, Path folder,
+                                          List<Path> models, List<Path> animations) {
+        PackEntry entry = new PackEntry(name, folder, models, List.of(), animations);
+        return load(entry);
+    }
+
     public static LoadedPack load(PackEntry entry) {
         List<LoadedModel> models = new ArrayList<>();
         List<BedrockAssets.AnimationClip> clips = new ArrayList<>();
