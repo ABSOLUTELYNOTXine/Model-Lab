@@ -153,9 +153,9 @@ public final class BedrockAssets {
                     }
                 }
 
-                if (duration <= 0.0f) {
+                if (duration <= 0.0f && tracks.isEmpty()) {
                     duration = 1.0f;
-                    warnings.add(id + ": no positive animation_length or timed keyframes; using 1 second");
+                    warnings.add(id + ": no positive animation_length or usable bone tracks; using 1 second");
                 }
                 clips.add(new AnimationClip(id, duration, looping, tracks, file));
             }
