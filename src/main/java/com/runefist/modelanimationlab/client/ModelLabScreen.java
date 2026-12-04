@@ -366,7 +366,8 @@ public final class ModelLabScreen extends Screen {
         if (installedMode) {
             for (int i = namespaceScroll; i < Math.min(installedNamespaces.size(), namespaceScroll + 4); i++) {
                 InstalledAssetCatalog.NamespaceEntry entry = installedNamespaces.get(i);
-                String label = entry.namespace + "  " + entry.models.size() + "/" + entry.textures.size();
+                String label = entry.namespace + "  "
+                        + entry.models.size() + "/" + entry.animations.size() + "/" + entry.textures.size();
                 drawListRow(gui, leftX + 5, topRowsY + (i - namespaceScroll) * 17,
                         leftW - 10, 16, label, i == installedIndex);
             }
@@ -605,11 +606,9 @@ public final class ModelLabScreen extends Screen {
         if (button != 0) return false;
         calculateLayout();
 
-        if (mouseX >= width - 118 && mouseY >= 5 && mouseY <= 25) {
-            if (mouseX < width - 62) reloadCurrentSource();
-            else {
-                focusMode = !focusMode;
-            }
+        if (mouseX >= width - 130 && mouseY >= 7 && mouseY <= 29) {
+            if (mouseX < width - 63) reloadCurrentSource();
+            else focusMode = !focusMode;
             return true;
         }
 
@@ -626,7 +625,7 @@ public final class ModelLabScreen extends Screen {
             return true;
         }
 
-        if (mouseX >= viewX && mouseX <= viewX + viewW && mouseY >= panelTop + 28 && mouseY <= panelBottom - 30) {
+        if (mouseX >= viewX && mouseX <= viewX + viewW && mouseY >= panelTop + 34 && mouseY <= panelBottom - 30) {
             draggingViewport = true;
             lastMouseX = mouseX;
             lastMouseY = mouseY;
@@ -643,7 +642,7 @@ public final class ModelLabScreen extends Screen {
             return true;
         }
 
-        if (mouseY >= dockTop + 7 && mouseY <= dockTop + 29) {
+        if (mouseY >= dockTop + 12 && mouseY <= dockTop + 32) {
             if (mouseX >= 340) {
                 seekFromMouse(mouseX);
                 draggingTimeline = true;
@@ -762,7 +761,7 @@ public final class ModelLabScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (mouseX >= viewX && mouseX <= viewX + viewW
-                && mouseY >= panelTop + 28 && mouseY <= panelBottom - 30) {
+                && mouseY >= panelTop + 34 && mouseY <= panelBottom - 30) {
             cameraZoom = Mth.clamp(cameraZoom * (delta > 0 ? 1.12f : 0.89f), 0.25f, 4.0f);
             return true;
         }
