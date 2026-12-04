@@ -48,8 +48,9 @@ public final class ModelRenderer {
         if (model == null || model.bounds.isEmpty()) return;
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
-        pose.scale(1.0f / 16.0f, -1.0f / 16.0f, 1.0f / 16.0f);
-        pose.translate(-model.bounds.centerX(), -model.bounds.maxY, -model.bounds.centerZ());
+        // Bedrock geometry is already Y-up; do not invert it a second time.
+        pose.scale(1.0f / 16.0f, 1.0f / 16.0f, 1.0f / 16.0f);
+        pose.translate(-model.bounds.centerX(), -model.bounds.minY, -model.bounds.centerZ());
         renderGeometry(pose, model, texture, animation, LightTexture.FULL_BRIGHT);
         pose.popPose();
     }
@@ -134,11 +135,11 @@ public final class ModelRenderer {
                 new float[][]{{x0,y1,z0},{x0,y1,z1},{x0,y0,z1},{x0,y0,z0}},
                 new float[]{-1,0,0}, u+d+w, v+d, d, h, textureWidth, textureHeight, light);
         drawFace(pose, consumer, cube, "up",
-                new float[][]{{x0,y0,z0},{x1,y0,z0},{x1,y0,z1},{x0,y0,z1}},
-                new float[]{0,-1,0}, u+d, v, w, d, textureWidth, textureHeight, light);
+                new float[][]{{x0,y1,z0},{x1,y1,z0},{x1,y1,z1},{x0,y1,z1}},
+                new float[]{0,1,0}, u+d, v, w, d, textureWidth, textureHeight, light);
         drawFace(pose, consumer, cube, "down",
-                new float[][]{{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0}},
-                new float[]{0,1,0}, u+d+w, v, w, d, textureWidth, textureHeight, light);
+                new float[][]{{x0,y0,z1},{x1,y0,z1},{x1,y0,z0},{x0,y0,z0}},
+                new float[]{0,-1,0}, u+d+w, v, w, d, textureWidth, textureHeight, light);
 
         pose.popPose();
     }
@@ -153,11 +154,12 @@ public final class ModelRenderer {
         float width = face == null || face.width == 0 ? fallbackWidth : face.width;
         float height = face == null || face.height == 0 ? fallbackHeight : face.height;
 
+        // Bedrock PNG UV origin is the upper-left corner of the atlas.
         float[][] uv = {
-                {u0 / textureWidth, (v0 + height) / textureHeight},
-                {(u0 + width) / textureWidth, (v0 + height) / textureHeight},
+                {u0 / textureWidth, v0 / textureHeight},
                 {(u0 + width) / textureWidth, v0 / textureHeight},
-                {u0 / textureWidth, v0 / textureHeight}
+                {(u0 + width) / textureWidth, (v0 + height) / textureHeight},
+                {u0 / textureWidth, (v0 + height) / textureHeight}
         };
         if (cube.mirror) {
             for (float[] coordinate : uv) {
