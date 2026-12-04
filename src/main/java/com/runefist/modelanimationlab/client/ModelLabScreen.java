@@ -45,6 +45,7 @@ public final class ModelLabScreen extends Screen {
     private double lastMouseY;
     private float cameraYaw = -28.0f;
     private float cameraPitch = -10.0f;
+    private float cameraZoom = 1.0f;
 
     private int leftX;
     private int leftW;
@@ -284,7 +285,7 @@ public final class ModelLabScreen extends Screen {
             RenderSystem.enableDepthTest();
             ModelRenderer.renderInGui(gui, model, texture.location, ModelLabRuntime.PLAYER.samplePose(),
                     viewX + 5, sceneTop + 2, viewW - 10, sceneBottom - sceneTop - 4,
-                    cameraYaw, cameraPitch);
+                    cameraYaw, cameraPitch, cameraZoom);
             RenderSystem.disableDepthTest();
             gui.drawString(font, model.identifier, viewX + 8, panelBottom - 21, TEXT, false);
         } else {
@@ -419,6 +420,7 @@ public final class ModelLabScreen extends Screen {
             if (mouseY <= panelTop + 28 + 22 && mouseX >= viewX + viewW - 90) {
                 cameraYaw = -28;
                 cameraPitch = -10;
+                cameraZoom = 1.0f;
             } else {
                 draggingViewport = true;
                 lastMouseX = mouseX;
@@ -557,11 +559,16 @@ public final class ModelLabScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (mouseX >= rightX && mouseX <= rightX + rightW) {
+        if (mouseX >= viewX && mouseX <= viewX + viewW
+                && mouseY >= panelTop + 28 && mouseY <= panelBottom - 30) {
+            cameraZoom = Mth.clamp(cameraZoom * (delta > 0 ? 1.12f : 0.89f), 0.25f, 4.0f);
+            return true;
+        }
+        if (!focusMode && mouseX >= rightX && mouseX <= rightX + rightW) {
             animationScroll = Math.max(0, animationScroll - (int) Math.signum(delta));
             return true;
         }
-        if (mouseX >= leftX && mouseX <= leftX + leftW && mouseY < panelTop + 110) {
+        if (!focusMode && mouseX >= leftX && mouseX <= leftX + leftW && mouseY < panelTop + 110) {
             packScroll = Math.max(0, packScroll - (int) Math.signum(delta));
             return true;
         }
