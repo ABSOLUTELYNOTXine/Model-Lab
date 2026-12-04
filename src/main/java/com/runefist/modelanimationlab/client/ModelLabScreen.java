@@ -38,6 +38,7 @@ public final class ModelLabScreen extends Screen {
     private int animationScroll;
     private int packScroll;
     private String status = "Scanning packs...";
+    private boolean focusMode;
     private boolean draggingViewport;
     private boolean draggingTimeline;
     private double lastMouseX;
@@ -72,11 +73,19 @@ public final class ModelLabScreen extends Screen {
 
     private void calculateLayout() {
         leftX = 8;
-        leftW = Math.max(118, Math.min(158, width / 5));
-        rightW = Math.max(142, Math.min(190, width / 4));
-        viewX = leftX + leftW + 6;
-        rightX = width - rightW - 8;
-        viewW = Math.max(120, rightX - viewX - 6);
+        if (focusMode) {
+            leftW = 0;
+            rightW = 0;
+            viewX = 8;
+            rightX = width - 8;
+            viewW = Math.max(120, rightX - viewX);
+        } else {
+            leftW = Math.max(118, Math.min(158, width / 5));
+            rightW = Math.max(142, Math.min(190, width / 4));
+            viewX = leftX + leftW + 6;
+            rightX = width - rightW - 8;
+            viewW = Math.max(120, rightX - viewX - 6);
+        }
         panelTop = 38;
         dockTop = height - 70;
         panelBottom = dockTop - 6;
@@ -126,6 +135,7 @@ public final class ModelLabScreen extends Screen {
     private void selectPack(int index) {
         if (index < 0 || index >= packs.size()) return;
         String name = packs.get(index).name;
+        if (WorldPreviewRenderer.isActive()) WorldPreviewRenderer.clear();
         clearLoaded();
         packIndex = index;
         loaded = PackCatalog.load(packs.get(index));
@@ -188,11 +198,18 @@ public final class ModelLabScreen extends Screen {
     @Override
     public void render(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
         calculateLayout();
+        if (search != null) {
+            search.setX(rightX + 8);
+            search.setY(panelTop + 27);
+            search.setWidth(Math.max(0, rightW - 16));
+            search.visible = !focusMode;
+            search.active = !focusMode;
+        }
         gui.fill(0, 0, width, height, BG);
         drawTopBar(gui);
-        drawAssetsPanel(gui);
+        if (!focusMode) drawAssetsPanel(gui);
         drawViewport(gui);
-        drawInspector(gui);
+        if (!focusMode) drawInspector(gui);
         drawPlaybackDock(gui);
         super.render(gui, mouseX, mouseY, partialTick);
         drawStatus(gui);
@@ -207,7 +224,7 @@ public final class ModelLabScreen extends Screen {
         gui.drawString(font, packName, 104, 8, MUTED, false);
         int x = width - 118;
         drawButton(gui, x, 5, 52, 20, "Reload", true);
-        drawButton(gui, x + 56, 5, 54, 20, "Focus", false);
+        drawButton(gui, x + 56, 5, 54, 20, focusMode ? "Exit focus" : "Focus", false);
     }
 
     private void drawAssetsPanel(GuiGraphics gui) {
@@ -393,7 +410,7 @@ public final class ModelLabScreen extends Screen {
         if (mouseX >= width - 118 && mouseY >= 5 && mouseY <= 25) {
             if (mouseX < width - 62) reloadPacks(loaded == null ? null : loaded.entry.name);
             else {
-                status = "Focus mode is planned for the next UI pass";
+                focusMode = !focusMode;
             }
             return true;
         }
@@ -410,22 +427,27 @@ public final class ModelLabScreen extends Screen {
             return true;
         }
 
-        if (mouseX >= leftX && mouseX <= leftX + leftW && mouseY >= panelTop + 24 && mouseY <= panelBottom) {
+        if (!focusMode && mouseX >= leftX && mouseX <= leftX + leftW && mouseY >= panelTop + 24 && mouseY <= panelBottom) {
             handleLeftClick((int) mouseX, (int) mouseY);
             return true;
         }
 
-        if (mouseX >= rightX && mouseX <= rightX + rightW && mouseY >= panelTop + 50 && mouseY <= panelBottom - 40) {
+        if (!focusMode && mouseX >= rightX && mouseX <= rightX + rightW && mouseY >= panelTop + 50 && mouseY <= panelBottom - 40) {
             handleAnimationClick((int) mouseY);
             return true;
         }
 
         if (mouseY >= dockTop + 7 && mouseY <= dockTop + 29) {
-            handleDockClick((int) mouseX);
+            if (mouseX >= 340) {
+                seekFromMouse(mouseX);
+                draggingTimeline = true;
+            } else {
+                handleDockClick((int) mouseX);
+            }
             return true;
         }
 
-        if (mouseY >= dockTop + 7 && mouseY <= height - 8 && mouseX >= 340) {
+        if (mouseY > dockTop + 29 && mouseY <= height - 8 && mouseX >= 340) {
             seekFromMouse(mouseX);
             draggingTimeline = true;
             return true;
