@@ -21,7 +21,7 @@ public final class ModelRenderer {
 
     public static void renderInGui(GuiGraphics gui, BedrockAssets.ModelAsset model, ResourceLocation texture,
                                   Map<String, AnimationPlayer.Transform> animation, int x, int y,
-                                  int width, int height, float yaw, float pitch) {
+                                  int width, int height, float yaw, float pitch, float zoom) {
         if (model == null || model.bounds.isEmpty()) return;
         PoseStack guiPose = gui.pose();
         gui.flush();
@@ -29,7 +29,7 @@ public final class ModelRenderer {
         float maxHorizontal = (float) Math.max(model.bounds.width(), model.bounds.depth());
         float scale = Math.min(width / Math.max(1.0f, maxHorizontal * 1.45f),
                 height / Math.max(1.0f, (float) model.bounds.height() * 1.45f));
-        scale = Math.max(0.05f, Math.min(32.0f, scale));
+        scale = Math.max(0.05f, Math.min(32.0f, scale * zoom));
 
         guiPose.pushPose();
         guiPose.translate(x + width * 0.5f, y + height * 0.53f, 180.0f);
