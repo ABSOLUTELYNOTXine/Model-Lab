@@ -59,7 +59,12 @@ public final class PackCatalog {
 
     public static LoadedPack loadExternal(String name, Path folder,
                                           List<Path> models, List<Path> animations) {
-        PackEntry entry = new PackEntry(name, folder, models, List.of(), animations);
+        return loadExternal(name, folder, models, List.of(), animations);
+    }
+
+    public static LoadedPack loadExternal(String name, Path folder, List<Path> models,
+                                          List<Path> textures, List<Path> animations) {
+        PackEntry entry = new PackEntry(name, folder, models, textures, animations);
         return load(entry);
     }
 
