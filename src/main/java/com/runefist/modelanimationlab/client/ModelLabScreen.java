@@ -178,6 +178,7 @@ public final class ModelLabScreen extends Screen {
     }
 
     private void clearLoaded() {
+        if (WorldPreviewRenderer.isActive()) WorldPreviewRenderer.clear();
         for (TextureEntry texture : textureEntries) {
             if (texture.handle != null) texture.handle.close();
         }
