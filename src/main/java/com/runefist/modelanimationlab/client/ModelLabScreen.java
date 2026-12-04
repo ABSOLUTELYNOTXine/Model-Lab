@@ -213,7 +213,7 @@ public final class ModelLabScreen extends Screen {
             status = name + ": " + loaded.models.size() + " model(s), "
                     + loaded.clips.size() + " animation(s), " + textureEntries.size() + " texture(s)";
         }
-        selectClip(loaded.clips.isEmpty() ? -1 : 0);
+        selectClip(defaultClipIndex());
     }
 
     private void selectInstalledNamespace(int index) {
@@ -247,6 +247,17 @@ public final class ModelLabScreen extends Screen {
             loaded = null;
             fallbackTexture = TextureHandle.checkerboard();
         }
+    }
+
+    private int defaultClipIndex() {
+        if (loaded == null || loaded.clips.isEmpty()) return -1;
+        for (int i = 0; i < loaded.clips.size(); i++) {
+            String id = loaded.clips.get(i).id;
+            int separator = id.lastIndexOf('.');
+            String name = separator >= 0 ? id.substring(separator + 1) : id;
+            if ("idle".equalsIgnoreCase(name)) return i;
+        }
+        return 0;
     }
 
     private void selectClip(int index) {
