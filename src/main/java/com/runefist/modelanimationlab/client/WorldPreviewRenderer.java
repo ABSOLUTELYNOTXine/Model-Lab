@@ -34,7 +34,9 @@ public final class WorldPreviewRenderer {
         float playerYaw = minecraft.player.getYRot();
         double radians = Math.toRadians(playerYaw);
         Vec3 forward = new Vec3(-Math.sin(radians), 0.0, Math.cos(radians));
-        Vec3 destination = minecraft.player.position().add(forward.scale(4.0));
+        double halfModelLength = Math.max(nextModel.bounds.width(), nextModel.bounds.depth()) / 32.0;
+        double previewDistance = Math.max(4.0, halfModelLength + 2.0);
+        Vec3 destination = minecraft.player.position().add(forward.scale(previewDistance));
 
         // Use horizontal facing only, then find the block surface below the preview.
         Vec3 rayStart = new Vec3(destination.x, minecraft.player.getY() + 24.0, destination.z);
