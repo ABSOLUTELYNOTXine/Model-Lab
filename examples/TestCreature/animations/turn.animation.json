@@ -1,0 +1,23 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.test_creature.turn": {
+      "loop": false,
+      "animation_length": 1.0,
+      "bones": {
+        "root": {
+          "rotation": {
+            "0.0": [0, -35, 0],
+            "1.0": [0, 35, 0]
+          }
+        },
+        "head": {
+          "rotation": {
+            "0.0": [0, 15, 0],
+            "1.0": [0, -15, 0]
+          }
+        }
+      }
+    }
+  }
+}
