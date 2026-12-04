@@ -7,7 +7,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import java.io.IOException;
@@ -17,14 +16,17 @@ import java.util.List;
 import java.util.Locale;
 
 public final class ModelLabScreen extends Screen {
-    private static final int BG = 0xFF171B20;
-    private static final int PANEL = 0xFF22282F;
-    private static final int PANEL_DARK = 0xFF1B2026;
-    private static final int BORDER = 0xFF3B444D;
-    private static final int TEXT = 0xFFE5E9E2;
-    private static final int MUTED = 0xFFA4ADA7;
-    private static final int ACCENT = 0xFF65C9AD;
-    private static final int SELECTED = 0xFF30463F;
+    private static final int BG = 0xFF0D1218;
+    private static final int PANEL = 0xFF17212B;
+    private static final int PANEL_DARK = 0xFF111922;
+    private static final int PANEL_RAISED = 0xFF202C37;
+    private static final int BORDER = 0xFF425361;
+    private static final int BORDER_SOFT = 0xFF2A3945;
+    private static final int TEXT = 0xFFF0F1EA;
+    private static final int MUTED = 0xFF9AAAB3;
+    private static final int ACCENT = 0xFFFFB84D;
+    private static final int ACCENT_COOL = 0xFF63D7C7;
+    private static final int SELECTED = 0xFF3B3022;
 
     private List<PackCatalog.PackEntry> packs = new ArrayList<>();
     private PackCatalog.LoadedPack loaded;
@@ -87,15 +89,15 @@ public final class ModelLabScreen extends Screen {
             rightX = width - 8;
             viewW = Math.max(120, rightX - viewX);
         } else {
-            leftW = Math.max(118, Math.min(158, width / 5));
-            rightW = Math.max(142, Math.min(190, width / 4));
+            leftW = Math.max(164, Math.min(196, width / 4.7));
+            rightW = Math.max(178, Math.min(214, width / 4.2));
             viewX = leftX + leftW + 6;
             rightX = width - rightW - 8;
             viewW = Math.max(120, rightX - viewX - 6);
         }
-        panelTop = 38;
-        dockTop = height - 70;
-        panelBottom = dockTop - 6;
+        panelTop = 42;
+        dockTop = height - 78;
+        panelBottom = dockTop - 8;
     }
 
     private void reloadCurrentSource() {
@@ -230,11 +232,11 @@ public final class ModelLabScreen extends Screen {
         animationScroll = 0;
         search.setValue("");
         try {
-            loaded = InstalledAssetCatalog.materialize(namespace);
-            for (ResourceLocation texture : namespace.textures) {
-                textureEntries.add(TextureEntry.fromResource(texture));
+            InstalledAssetCatalog.LoadedNamespace result = InstalledAssetCatalog.materialize(namespace);
+            loaded = result.pack;
+            for (Path texture : result.textures) {
+                textureEntries.add(TextureEntry.fromFile(texture));
             }
-            if (!textureEntries.isEmpty()) loaded.warnings.remove("No PNG texture found in texture/");
             if (textureEntries.isEmpty()) {
                 fallbackTexture = TextureHandle.checkerboard();
                 status = namespace.namespace + ": no PNG textures";
@@ -282,9 +284,7 @@ public final class ModelLabScreen extends Screen {
             TextureEntry entry = textureEntries.get(textureIndex);
             if (entry.handle == null && !entry.failed) {
                 try {
-                    entry.handle = entry.file != null
-                            ? TextureHandle.load(entry.file)
-                            : TextureHandle.load(entry.resource);
+                    entry.handle = TextureHandle.load(entry.file);
                 } catch (Exception exception) {
                     entry.failed = true;
                     if (loaded != null) loaded.warnings.add(entry.label + ": " + exception.getMessage());
@@ -328,20 +328,32 @@ public final class ModelLabScreen extends Screen {
     }
 
     private void drawTopBar(GuiGraphics gui) {
-        gui.fill(0, 0, width, 30, PANEL_DARK);
-        gui.fill(0, 29, width, 30, BORDER);
-        gui.drawString(font, "MODEL", 10, 8, ACCENT, false);
-        gui.drawString(font, "LAB", 50, 8, TEXT, false);
-        String packName = loaded == null ? "No pack selected" : loaded.entry.name;
-        gui.drawString(font, packName, 104, 8, MUTED, false);
-        int x = width - 118;
-        drawButton(gui, x, 5, 52, 20, "Reload", true);
-        drawButton(gui, x + 56, 5, 54, 20, focusMode ? "Exit focus" : "Focus", false);
+        gui.fill(0, 0, width, 36, PANEL_DARK);
+        gui.fill(0, 0, width, 3, ACCENT);
+        gui.fill(0, 35, width, 36, BORDER);
+        gui.drawString(font, "MOTION", 12, 10, ACCENT, true);
+        gui.drawString(font, "LAB", 63, 10, TEXT, true);
+        gui.fill(91, 9, 92, 26, BORDER);
+        gui.drawString(font, "ASSET WORKBENCH", 101, 12, MUTED, false);
+
+        String source = installedMode ? "INSTALLED ASSETS" : "LOCAL PACKS";
+        String packName = loaded == null ? "NO SELECTION" : loaded.entry.name.toUpperCase(Locale.ROOT);
+        int infoX = 242;
+        gui.fill(infoX, 10, infoX + 3, 25, installedMode ? ACCENT_COOL : ACCENT);
+        gui.drawString(font, source, infoX + 10, 8, installedMode ? ACCENT_COOL : ACCENT, true);
+        gui.drawString(font, ellipsis(packName, Math.max(80, width - infoX - 160)), infoX + 10, 19, TEXT, false);
+
+        int x = width - 130;
+        drawButton(gui, x, 7, 62, 22, "RESCAN", true);
+        drawButton(gui, x + 67, 7, 55, 22, focusMode ? "BACK" : "FOCUS", false);
     }
 
     private void drawAssetsPanel(GuiGraphics gui) {
         gui.fill(leftX, panelTop, leftX + leftW, panelBottom, PANEL);
-        gui.fill(leftX, panelTop, leftX + leftW, panelTop + 1, BORDER);
+        gui.fill(leftX, panelTop, leftX + leftW, panelTop + 2, ACCENT_COOL);
+        gui.fill(leftX, panelBottom - 1, leftX + leftW, panelBottom, BORDER);
+        gui.fill(leftX, panelTop, leftX + 1, panelBottom, BORDER_SOFT);
+        gui.fill(leftX + leftW - 1, panelTop, leftX + leftW, panelBottom, BORDER_SOFT);
 
         int tabY = panelTop + 4;
         int tabWidth = (leftW - 14) / 2;
@@ -394,14 +406,17 @@ public final class ModelLabScreen extends Screen {
     }
 
     private void drawViewport(GuiGraphics gui) {
-        gui.fill(viewX, panelTop, viewX + viewW, panelBottom, 0xFF242B31);
-        gui.fill(viewX, panelTop, viewX + viewW, panelTop + 1, BORDER);
-        gui.drawString(font, "3D VIEWPORT", viewX + 8, panelTop + 8, MUTED, false);
-        drawButton(gui, viewX + viewW - 85, panelTop + 4, 78, 18, "Reset camera", false);
+        gui.fill(viewX, panelTop, viewX + viewW, panelBottom, PANEL);
+        gui.fill(viewX, panelTop, viewX + viewW, panelTop + 2, ACCENT);
+        gui.fill(viewX, panelBottom - 1, viewX + viewW, panelBottom, BORDER);
+        gui.drawString(font, "01 / SCENE VIEW", viewX + 10, panelTop + 8, TEXT, true);
+        gui.drawString(font, "ORBIT  /  ZOOM", viewX + 10, panelTop + 20, MUTED, false);
+        drawButton(gui, viewX + viewW - 87, panelTop + 6, 78, 19, "RESET VIEW", false);
 
-        int sceneTop = panelTop + 28;
+        int sceneTop = panelTop + 34;
         int sceneBottom = panelBottom - 30;
-        gui.fill(viewX + 1, sceneTop, viewX + viewW - 1, sceneBottom, 0xFF20272D);
+        gui.fill(viewX + 1, sceneTop, viewX + viewW - 1, sceneBottom, 0xFF101820);
+        gui.fill(viewX + 1, sceneTop, viewX + viewW - 1, sceneTop + 1, BORDER_SOFT);
         drawGrid(gui, sceneTop, sceneBottom);
 
         BedrockAssets.ModelAsset model = selectedModel();
@@ -412,7 +427,11 @@ public final class ModelLabScreen extends Screen {
                     viewX + 5, sceneTop + 2, viewW - 10, sceneBottom - sceneTop - 4,
                     cameraYaw, 0.0f, cameraZoom);
             RenderSystem.disableDepthTest();
-            gui.drawString(font, shortModelName(model.identifier), viewX + 8, panelBottom - 21, TEXT, false);
+            gui.fill(viewX + 8, panelBottom - 27, viewX + viewW - 8, panelBottom - 26, BORDER_SOFT);
+            gui.drawString(font, shortModelName(model.identifier), viewX + 10, panelBottom - 20, TEXT, true);
+            gui.drawString(font, model.bones.size() + " BONES  /  "
+                    + model.bones.stream().mapToInt(bone -> bone.cubes.size()).sum() + " CUBOIDS",
+                    viewX + viewW - 150, panelBottom - 20, ACCENT_COOL, false);
         } else if (texture != null) {
             drawTexturePreview(gui, texture, viewX + 12, sceneTop + 10, viewW - 24, sceneBottom - sceneTop - 20);
             drawCentered(gui, texture.displayName, viewX + viewW / 2, panelBottom - 21, TEXT);
@@ -439,21 +458,31 @@ public final class ModelLabScreen extends Screen {
 
     private void drawGrid(GuiGraphics gui, int top, int bottom) {
         int cx = viewX + viewW / 2;
-        int cy = top + (bottom - top) * 3 / 4;
-        for (int i = -3; i <= 3; i++) {
-            int offset = i * Math.max(8, viewW / 18);
-            gui.fill(cx + offset, cy - 28, cx + offset + 1, bottom, 0x263E5550);
+        int horizon = top + (bottom - top) * 2 / 3;
+        gui.fill(viewX + 8, horizon, viewX + viewW - 8, horizon + 1, 0xFF344654);
+        for (int i = -6; i <= 6; i++) {
+            int offset = i * Math.max(9, viewW / 24);
+            int alpha = i == 0 ? 0x665FD7C7 : 0x263B6570;
+            gui.fill(cx + offset, horizon, cx + offset + 1, bottom - 6, alpha);
         }
-        for (int i = 0; i < 4; i++) {
-            int yy = cy + i * Math.max(5, (bottom - cy) / 5);
-            gui.fill(viewX + 8, yy, viewX + viewW - 8, yy + 1, 0x263E5550);
+        for (int i = 0; i <= 6; i++) {
+            int yy = horizon + i * Math.max(4, (bottom - horizon - 6) / 6);
+            int alpha = i == 0 ? 0x663D8F88 : 0x263B6570;
+            gui.fill(viewX + 8, yy, viewX + viewW - 8, yy + 1, alpha);
         }
+        gui.fill(cx - 1, horizon - 5, cx + 2, horizon + 5, ACCENT);
+        gui.fill(cx - 5, horizon - 1, cx + 5, horizon + 2, ACCENT_COOL);
     }
 
     private void drawInspector(GuiGraphics gui) {
         gui.fill(rightX, panelTop, rightX + rightW, panelBottom, PANEL);
-        gui.fill(rightX, panelTop, rightX + rightW, panelTop + 1, BORDER);
-        gui.drawString(font, "ANIMATIONS", rightX + 8, panelTop + 8, ACCENT, false);
+        gui.fill(rightX, panelTop, rightX + rightW, panelTop + 2, ACCENT_COOL);
+        gui.fill(rightX, panelBottom - 1, rightX + rightW, panelBottom, BORDER);
+        gui.fill(rightX, panelTop, rightX + 1, panelBottom, BORDER_SOFT);
+        gui.fill(rightX + rightW - 1, panelTop, rightX + rightW, panelBottom, BORDER_SOFT);
+        gui.drawString(font, "02 / ANIMATION", rightX + 9, panelTop + 8, TEXT, true);
+        gui.drawString(font, loaded == null ? "0 CLIPS" : loaded.clips.size() + " CLIPS",
+                rightX + rightW - 58, panelTop + 8, ACCENT, false);
         List<BedrockAssets.AnimationClip> clips = filteredClips();
         int y = panelTop + 50;
         int maxRows = Math.max(1, (panelBottom - y - 42) / 17);
@@ -479,9 +508,11 @@ public final class ModelLabScreen extends Screen {
 
     private void drawPlaybackDock(GuiGraphics gui) {
         gui.fill(8, dockTop, width - 8, height - 8, PANEL_DARK);
-        gui.fill(8, dockTop, width - 8, dockTop + 1, BORDER);
+        gui.fill(8, dockTop, width - 8, dockTop + 2, ACCENT);
+        gui.fill(8, height - 9, width - 8, height - 8, BORDER);
+        gui.drawString(font, "03 / PLAYBACK", 16, dockTop + 3, MUTED, true);
 
-        int y = dockTop + 7;
+        int y = dockTop + 12;
         drawButton(gui, 16, y, 50, 20, ModelLabRuntime.PLAYER.isPlaying() ? "Pause" : "Play", true);
         drawButton(gui, 70, y, 44, 20, "Stop", false);
         drawButton(gui, 118, y, 56, 20, ModelLabRuntime.PLAYER.isLoop() ? "Loop: ON" : "Loop: OFF", false);
@@ -491,20 +522,23 @@ public final class ModelLabScreen extends Screen {
         int lineX = 340;
         int lineW = Math.max(40, width - lineX - 24);
         int lineY = y + 9;
-        gui.fill(lineX, lineY, lineX + lineW, lineY + 3, BORDER);
+        gui.fill(lineX, lineY - 2, lineX + lineW, lineY + 5, BORDER_SOFT);
+        gui.fill(lineX, lineY - 2, lineX + lineW, lineY - 1, BORDER);
         float duration = ModelLabRuntime.PLAYER.getDuration();
         float progress = duration <= 0 ? 0 : ModelLabRuntime.PLAYER.getTime() / duration;
         int knobX = lineX + (int) (Mth.clamp(progress, 0, 1) * lineW);
         gui.fill(lineX, lineY, knobX, lineY + 3, ACCENT);
-        gui.fill(knobX - 2, lineY - 3, knobX + 3, lineY + 7, TEXT);
+        gui.fill(knobX - 3, lineY - 4, knobX + 4, lineY + 8, ACCENT);
         String time = String.format(Locale.ROOT, "%.2f / %.2f sec", ModelLabRuntime.PLAYER.getTime(), duration);
         gui.drawString(font, time, lineX, y + 25, MUTED, false);
-        gui.drawString(font, "Space: play/pause   ← →: frame step   Home: reset", lineX + 150, y + 25, MUTED, false);
+        gui.drawString(font, "SPACE  PLAY/PAUSE    ← →  FRAME    HOME  RESET",
+                lineX + 150, y + 25, MUTED, false);
     }
 
     private void drawStatus(GuiGraphics gui) {
         int color = loaded != null && !loaded.warnings.isEmpty() ? 0xFFE0B46A : MUTED;
-        gui.drawString(font, ellipsis(status, Math.max(80, width / 2 - 24)), 10, height - 17, color, false);
+        gui.fill(8, height - 22, 10, height - 10, color);
+        gui.drawString(font, ellipsis(status, Math.max(80, width / 2 - 24)), 15, height - 17, color, false);
         if (loaded != null && !loaded.warnings.isEmpty()) {
             String warning = loaded.warnings.size() + " warning(s)";
             gui.drawString(font, warning, width - font.width(warning) - 10, height - 17, 0xFFE0B46A, false);
@@ -530,24 +564,26 @@ public final class ModelLabScreen extends Screen {
     }
 
     private void drawListRow(GuiGraphics gui, int x, int y, int w, int h, String label, boolean selected) {
-        int edge = selected ? ACCENT : BORDER;
-        gui.fill(x, y, x + w, y + 1, edge);
-        gui.fill(x, y + h - 1, x + w, y + h, edge);
-        gui.fill(x, y, x + 1, y + h, edge);
-        gui.fill(x + w - 1, y, x + w, y + h, edge);
-        if (selected) gui.fill(x + 1, y + 1, x + w - 1, y + h - 1, SELECTED);
-        gui.drawString(font, ellipsis(label, w - 10), x + 5, y + 4, selected ? ACCENT : TEXT, false);
+        gui.fill(x, y, x + w, y + h, selected ? SELECTED : 0xFF131D26);
+        gui.fill(x, y, x + w, y + 1, selected ? ACCENT : BORDER_SOFT);
+        gui.fill(x, y + h - 1, x + w, y + h, BORDER_SOFT);
+        gui.fill(x, y, x + 1, y + h, selected ? ACCENT : BORDER_SOFT);
+        gui.fill(x + w - 1, y, x + w, y + h, BORDER_SOFT);
+        if (selected) gui.fill(x + 2, y + 2, x + 4, y + h - 2, ACCENT);
+        gui.drawString(font, ellipsis(label, w - 14), x + 7, y + 4,
+                selected ? ACCENT : TEXT, selected);
     }
 
     private void drawButton(GuiGraphics gui, int x, int y, int w, int h, String label, boolean primary) {
         int outline = primary ? ACCENT : BORDER;
-        gui.fill(x, y, x + w, y + h, 0xFF20262D);
+        gui.fill(x, y, x + w, y + h, primary ? 0xFF332A1D : 0xFF17232D);
         gui.fill(x, y, x + w, y + 1, outline);
         gui.fill(x, y + h - 1, x + w, y + h, outline);
         gui.fill(x, y, x + 1, y + h, outline);
         gui.fill(x + w - 1, y, x + w, y + h, outline);
-        if (primary) gui.fill(x + 1, y + 1, x + w - 1, y + h - 1, SELECTED);
-        drawCentered(gui, label, x + w / 2, y + (h - 8) / 2, primary ? TEXT : MUTED);
+        if (primary) gui.fill(x + 2, y + 2, x + 3, y + h - 2, ACCENT);
+        drawCentered(gui, label, x + w / 2, y + (h - 8) / 2,
+                primary ? ACCENT : TEXT);
     }
 
     private void drawCentered(GuiGraphics gui, String label, int centerX, int y, int color) {
@@ -792,23 +828,17 @@ public final class ModelLabScreen extends Screen {
     }
     private static final class TextureEntry {
         private final Path file;
-        private final ResourceLocation resource;
         private final String label;
         private TextureHandle handle;
         private boolean failed;
 
-        private TextureEntry(Path file, ResourceLocation resource, String label) {
+        private TextureEntry(Path file, String label) {
             this.file = file;
-            this.resource = resource;
             this.label = label;
         }
 
         private static TextureEntry fromFile(Path file) {
-            return new TextureEntry(file, null, file.getFileName().toString());
-        }
-
-        private static TextureEntry fromResource(ResourceLocation location) {
-            return new TextureEntry(null, location, location.getPath());
+            return new TextureEntry(file, file.getFileName().toString());
         }
     }
 
