@@ -7,8 +7,9 @@ A standalone, client-side Minecraft Forge 1.20.1 mod for previewing Blockbench B
 ## Current first build
 
 - Automatic pack discovery from folders.
-- Installed-asset browser: scans namespaces exposed by Minecraft's Resource Manager, including loaded mods and active resource packs.
+- Installed-asset browser: scans actual loaded mod JAR/directory containers and overlays active Resource Manager resources, including resource packs.
 - Direct PNG preview from installed resource namespaces, even when a mod has no importable JSON model.
+- High-contrast workbench UI with amber/teal status accents, outlined controls and horizontal-only orbit.
 - Multiple geometry JSON files, PNG textures and animation JSON files per pack.
 - Bedrock bone hierarchy, cube geometry, pivots, base rotations, inflate and UV layouts (box UV and per-face UV).
 - Bedrock animation clips with rotation, position and scale channels.
@@ -66,9 +67,9 @@ A small example pack with a three-bone test model, PNG atlas and two separate an
 
 ## Installed assets
 
-Open the **INSTALLED** tab in the left panel to scan all resource namespaces currently visible to Minecraft's resource manager. It indexes Bedrock `.geo.json` geometry, `.animation.json` clips and PNG files under `textures/`. Select a namespace to see its JSON models, animations and texture list; a selected PNG is previewed in the center even when no importable geometry exists.
+Open the **INSTALLED** tab in the left panel to scan the actual loaded mod JARs/directories and the active Resource Manager. It indexes Bedrock `.geo.json` geometry, `.animation.json` clips and PNG files from the mod's `assets/<namespace>/` resources. Select a namespace to see its JSON models, animations and texture list; a selected PNG is previewed in the center even when no importable geometry exists.
 
-This works without the mod author creating a special Model Lab pack. Java-only model classes cannot be executed or automatically converted, but their installed PNG textures remain available for inspection. Resource packs are included as well because they are exposed through the same resource manager.
+This works without the mod author creating a special Model Lab pack. Java-only model classes cannot be executed or automatically converted, but their installed PNG textures remain available for inspection. Resource packs are included through the Resource Manager overlay.
 
 ## Controls
 
