@@ -287,7 +287,7 @@ public final class ModelLabScreen extends Screen {
                     viewX + 5, sceneTop + 2, viewW - 10, sceneBottom - sceneTop - 4,
                     cameraYaw, cameraPitch, cameraZoom);
             RenderSystem.disableDepthTest();
-            gui.drawString(font, model.identifier, viewX + 8, panelBottom - 21, TEXT, false);
+            gui.drawString(font, shortModelName(model.identifier), viewX + 8, panelBottom - 21, TEXT, false);
         } else {
             drawCentered(gui, "No supported model loaded", viewX + viewW / 2, sceneTop + (sceneBottom - sceneTop) / 2 - 4, MUTED);
             drawCentered(gui, "Place a .geo.json file in the pack's model folder", viewX + viewW / 2,
@@ -319,7 +319,7 @@ public final class ModelLabScreen extends Screen {
             BedrockAssets.AnimationClip clip = clips.get(i);
             int originalIndex = loaded.clips.indexOf(clip);
             boolean active = originalIndex == clipIndex;
-            drawListRow(gui, rightX + 5, y, rightW - 10, 16, clip.id, active);
+            drawListRow(gui, rightX + 5, y, rightW - 10, 16, shortClipName(clip.id), active);
             if (ModelLabRuntime.PLAYER.isPlaying() && active) {
                 gui.drawString(font, "▶", rightX + rightW - 18, y + 3, ACCENT, false);
             }
@@ -367,6 +367,16 @@ public final class ModelLabScreen extends Screen {
             String warning = loaded.warnings.size() + " warning(s)";
             gui.drawString(font, warning, width - font.width(warning) - 10, height - 17, 0xFFE0B46A, false);
         }
+    }
+
+    private String shortClipName(String id) {
+        int separator = id.lastIndexOf('.');
+        return separator >= 0 && separator < id.length() - 1 ? id.substring(separator + 1) : id;
+    }
+
+    private String shortModelName(String id) {
+        int separator = id.lastIndexOf('.');
+        return separator >= 0 && separator < id.length() - 1 ? id.substring(separator + 1) : id;
     }
 
     private void drawSection(GuiGraphics gui, String label, int x, int y) {
