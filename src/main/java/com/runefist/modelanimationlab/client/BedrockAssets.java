@@ -66,8 +66,9 @@ public final class BedrockAssets {
                         JsonObject cubeJson = cubeElement.getAsJsonObject();
                         Vec3 origin = readVector(cubeJson.get("origin"), Vec3.ZERO);
                         Vec3 size = readVector(cubeJson.get("size"), Vec3.ZERO);
-                        if (size.x <= 0 || size.y <= 0 || size.z <= 0) {
-                            warnings.add("Skipped zero-sized cube in bone " + name);
+                        if (size.x < 0 || size.y < 0 || size.z < 0
+                                || (size.x == 0 && size.y == 0 && size.z == 0)) {
+                            warnings.add("Skipped invalid cube dimensions in bone " + name);
                             continue;
                         }
                         Map<String, FaceUV> faceUvs = readFaceUvs(cubeJson.get("uv"));
