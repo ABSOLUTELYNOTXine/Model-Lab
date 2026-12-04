@@ -45,6 +45,10 @@ The mod creates this folder on first launch:
 
 The folder name becomes the pack name. No manifest or Java registration is needed. Filenames do not have to match. All supported clips from every JSON file in `animations/` are combined into one list.
 
+## Test pack
+
+A small example pack with a three-bone test model, PNG atlas and two separate animation JSON files is included in `examples/TestCreature/`. Copy that folder into `config/model_animation_lab/packs/` to verify the loader before adding your own assets.
+
 ## Controls
 
 - **O:** open the lab.
