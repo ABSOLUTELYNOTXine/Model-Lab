@@ -31,11 +31,19 @@ jobs:
       - name: Build
         run: gradle --no-daemon clean build
 
-      - name: Upload mod JAR
+      - name: Package Tyrannosaurus example pack
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path build\examples | Out-Null
+          Compress-Archive -Path examples\Tyrannosaurus_AP -DestinationPath build\examples\Tyrannosaurus_AP.zip -Force
+
+      - name: Upload mod JAR and example pack
         uses: actions/upload-artifact@v4
         with:
           name: model-animation-lab-${{ github.sha }}
-          path: build/libs/model-animation-lab-*.jar
+          path: |
+            build/libs/model-animation-lab-*.jar
+            build/examples/Tyrannosaurus_AP.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -47,4 +55,6 @@ jobs:
           name: Model Animation Lab Build ${{ github.run_number }}
           prerelease: true
           generate_release_notes: true
-          files: build/libs/model-animation-lab-*.jar
+          files: |
+            build/libs/model-animation-lab-*.jar
+            build/examples/Tyrannosaurus_AP.zip
